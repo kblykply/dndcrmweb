@@ -6,6 +6,7 @@ import { authedFetch } from "@/lib/authedFetch";
 import { getUser } from "@/lib/auth";
 import LeadAvatar from "../../_ui/LeadAvatar";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
+import LeadBulkEntry, { agencyOptionLabel, type AgencyOption } from "./LeadBulkEntry";
 
 const STATUSES = [
   "ALL",
@@ -53,6 +54,8 @@ type LeadRow = {
   lastActivityAt?: string | null;
   newPriorityAt?: string | null;
   avatarUrl?: string | null;
+  agencyId?: string | null;
+  agency?: { id: string; name: string } | null;
 };
 
 function normalizePhoneForWa(phone: string) {
@@ -181,9 +184,20 @@ export default function LeadsPage() {
   const [pageSize, setPageSize] = useState(25);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [showBulk, setShowBulk] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState("Website");
+  const [createAgencyId, setCreateAgencyId] = useState("");
+
+  // "" = all, "any" = leads that came through an agency, "none" = without, else an agency id.
+  const [agencyFilter, setAgencyFilter] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : new URLSearchParams(window.location.search).get("agencyId")?.trim() || "",
+  );
+  const [agencies, setAgencies] = useState<AgencyOption[]>([]);
+  const [agenciesError, setAgenciesError] = useState<string | null>(null);
 
   const [followById, setFollowById] = useState<Record<string, string>>({});
   const [outcomeById, setOutcomeById] = useState<Record<string, string>>({});
@@ -207,12 +221,14 @@ export default function LeadsPage() {
     pendingRequest.current = controller;
     const isCurrent = () =>
       requestId.current === currentRequestId && !controller.signal.aborted;
+    const nextAgency = agencyFilter;
     const countKey = JSON.stringify([
       me?.id ?? null,
       me?.role ?? null,
       nextStatus,
       nextInterest,
       nextQ.trim(),
+      nextAgency,
     ]);
     const cachedTotal =
       options.reuseTotal &&
@@ -229,6 +245,7 @@ export default function LeadsPage() {
       if (nextStatus !== "ALL") params.set("status", nextStatus);
       if (nextQ.trim()) params.set("q", nextQ.trim());
       params.set("interest", nextInterest);
+      if (nextAgency) params.set("agencyId", nextAgency);
 
       params.set("page", String(nextPage));
       params.set("pageSize", String(nextPageSize));
@@ -328,12 +345,14 @@ export default function LeadsPage() {
           fullName: cleanFullName,
           phone: cleanPhone,
           source: cleanSource || undefined,
+          ...(createAgencyId ? { agencyId: createAgencyId } : {}),
         }),
       });
 
       setFullName("");
       setPhone("");
       setSource("Website");
+      setCreateAgencyId("");
       setShowCreate(false);
 
       totalCache.current = null;
@@ -424,6 +443,17 @@ export default function LeadsPage() {
     load(1, statusFilter, nextQ, pageSize, interestFilter);
   }
 
+  async function loadAgencies() {
+    try {
+      const res = await authedFetch("/leads/agency-options");
+      setAgencies(Array.isArray(res?.items) ? res.items : []);
+      setAgenciesError(null);
+    } catch {
+      setAgencies([]);
+      setAgenciesError(t("leads.agencyOptionsError"));
+    }
+  }
+
   useEffect(() => {
     setMounted(true);
     setMe(getUser());
@@ -436,6 +466,7 @@ export default function LeadsPage() {
   useEffect(() => {
     if (!mounted) return;
     load(1, statusFilter, q, pageSize, interestFilter);
+    loadAgencies();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted]);
 
@@ -444,7 +475,7 @@ export default function LeadsPage() {
     setPage(1);
     load(1, statusFilter, q, pageSize, interestFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, interestFilter, pageSize]);
+  }, [statusFilter, interestFilter, pageSize, agencyFilter]);
 
   const pageInfoText = useMemo(() => {
     if (!hasLoaded) return loading ? t("common.loading") : "—";
@@ -479,8 +510,22 @@ export default function LeadsPage() {
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {canCreate ? (
+            <button
+              onClick={() => {
+                setShowBulk((v) => !v);
+                setShowCreate(false);
+              }}
+              data-testid="open-bulk-entry"
+            >
+              {showBulk ? t("common.close") : t("leads.bulkButton")}
+            </button>
+          ) : null}
           <button
-            onClick={() => setShowCreate((v) => !v)}
+            onClick={() => {
+              setShowCreate((v) => !v);
+              setShowBulk(false);
+            }}
             className={canCreate ? "primary" : ""}
             disabled={!canCreate}
           >
@@ -489,30 +534,53 @@ export default function LeadsPage() {
         </div>
       </div>
 
-      <div style={{ borderBottom: "1px solid var(--stroke)", display: "flex", gap: 18 }}>
-        <Link
-          href="/leads"
-          style={{
-            padding: "12px 2px",
-            fontWeight: 800,
-            borderBottom: "2px solid var(--text-primary)",
-            textDecoration: "none",
-            color: "inherit",
-          }}
-        >
-          {t("leads.title")}
-        </Link>
-
-        <span
-          style={{
-            padding: "12px 2px",
-            fontWeight: 700,
-            color: "var(--text-secondary)",
-          }}
-        >
-          {t("leads.referencePartners")}
-        </span>
+      <div
+        role="tablist"
+        style={{ borderBottom: "1px solid var(--stroke)", display: "flex", gap: 18 }}
+      >
+        {[
+          { key: "all", label: t("leads.title"), active: agencyFilter !== "any", next: "" },
+          {
+            key: "partners",
+            label: t("leads.referencePartners"),
+            active: agencyFilter === "any",
+            next: "any",
+          },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            role="tab"
+            aria-selected={tab.active}
+            onClick={() => setAgencyFilter(tab.next)}
+            style={{
+              padding: "12px 2px",
+              fontWeight: tab.active ? 800 : 700,
+              color: tab.active ? "inherit" : "var(--text-secondary)",
+              background: "none",
+              border: "none",
+              borderBottom: tab.active
+                ? "2px solid var(--text-primary)"
+                : "2px solid transparent",
+              borderRadius: 0,
+              cursor: "pointer",
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
+
+      {showBulk && canCreate ? (
+        <LeadBulkEntry
+          agencies={agencies}
+          agenciesError={agenciesError}
+          onClose={() => setShowBulk(false)}
+          onCreated={() => {
+            totalCache.current = null;
+            load(1, statusFilter, q, pageSize, interestFilter);
+          }}
+        />
+      ) : null}
 
       {showCreate && canCreate ? (
         <div className="card" style={{ display: "grid", gap: 10 }}>
@@ -521,7 +589,7 @@ export default function LeadsPage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr auto",
+              gridTemplateColumns: "1fr 1fr 1fr 1fr auto",
               gap: 10,
             }}
           >
@@ -540,6 +608,26 @@ export default function LeadsPage() {
               onChange={(e) => setSource(e.target.value)}
               placeholder={t("leads.fields.source")}
             />
+            <select
+              value={createAgencyId}
+              onChange={(e) => {
+                const next = e.target.value;
+                const agency = agencies.find((a) => a.id === next);
+                setCreateAgencyId(next);
+                // Suggest the agency as the source unless something specific was typed.
+                if (agency && (!source.trim() || source === "Website"))
+                  setSource(`${t("leads.agencyLabel")}: ${agency.name}`);
+              }}
+              aria-label={t("leads.agencyOptional")}
+              data-testid="create-agency-select"
+            >
+              <option value="">{t("leads.agencyOptional")}</option>
+              {agencies.map((agency) => (
+                <option key={agency.id} value={agency.id}>
+                  {agencyOptionLabel(agency)}
+                </option>
+              ))}
+            </select>
             <button
               className="primary"
               onClick={createLead}
@@ -557,7 +645,7 @@ export default function LeadsPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "minmax(260px,1fr) 220px 220px 130px auto",
+            gridTemplateColumns: "minmax(220px,1fr) 190px 190px 220px 130px auto",
             gap: 10,
             alignItems: "center",
           }}
@@ -595,6 +683,22 @@ export default function LeadsPage() {
             {INTEREST_FILTERS.map((item) => (
               <option key={item.key} value={item.key}>
                 {safeTranslate(t, item.labelKey, item.fallback)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={agencyFilter}
+            onChange={(e) => setAgencyFilter(e.target.value)}
+            aria-label={t("leads.agencyLabel")}
+            data-testid="agency-filter"
+          >
+            <option value="">{t("leads.agencyFilterAll")}</option>
+            <option value="any">{t("leads.agencyFilterAny")}</option>
+            <option value="none">{t("leads.agencyFilterNone")}</option>
+            {agencies.map((agency) => (
+              <option key={agency.id} value={agency.id}>
+                {agencyOptionLabel(agency)}
               </option>
             ))}
           </select>
@@ -681,6 +785,27 @@ export default function LeadsPage() {
                     >
                       {t("leads.sourceLabel")}: {l.source || "-"}
                     </div>
+                    {l.agency ? (
+                      <button
+                        type="button"
+                        onClick={() => setAgencyFilter(l.agency!.id)}
+                        title={t("leads.agencyLabel")}
+                        data-testid="lead-agency-badge"
+                        style={{
+                          marginTop: 6,
+                          background: "rgba(39,149,155,.12)",
+                          color: "#1d6f74",
+                          border: "1px solid rgba(39,149,155,.35)",
+                          borderRadius: 999,
+                          padding: "2px 9px",
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {t("leads.agencyLabel")}: {l.agency.name}
+                      </button>
+                    ) : null}
                   </td>
 
                   <td style={{ minWidth: 240 }}>

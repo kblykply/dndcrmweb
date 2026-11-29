@@ -405,6 +405,14 @@ taskPriorities: {
 },
 
 agencyDetail: {
+  leads: {
+    title: "Bu ajanstan gelen leadler",
+    count: "{n} lead",
+    empty: "Bu ajansa bağlı lead yok.",
+    hidden: "İsim listesi yalnızca ajans sorumlusu ve yöneticilere gösterilir.",
+    openList: "Lead listesinde aç",
+    more: "İlk {n} kayıt gösteriliyor.",
+  },
   agencyIdMissing: "Ajans ID bulunamadı.",
   loadingAgency: "Ajans yükleniyor…",
   notFoundTitle: "Ajans Bulunamadı",
@@ -515,6 +523,73 @@ leads: {
     callResult: "ARAMA SONUCU",
     save: "KAYDET",
   },
+  agencyLabel: "Ajans",
+  agencyOptional: "Ajans / emlakçı (opsiyonel)",
+  agencyNone: "Ajans yok",
+  agencySearch: "Ajans ara…",
+  agencyFilterAll: "Tüm kaynaklar",
+  agencyFilterAny: "Ajanstan gelenler",
+  agencyFilterNone: "Ajanssız leadler",
+  agencyOptionsError: "Ajans listesi alınamadı.",
+  bulkButton: "Toplu Lead Ekle",
+  bulk: {
+    title: "Toplu lead girişi (ajans / emlakçı adına)",
+    intro:
+      "Bir ajansın sunum yaptığı kişileri tek seferde ekleyin. Excel'den kopyalayıp yapıştırın ya da .xlsx / .csv dosyası seçin. Sütunlar: Ad Soyad, Telefon, E-posta (opsiyonel), Not (opsiyonel). Önce kontrol edin, sonra ekleyin.",
+    agency: "Ajans / emlakçı",
+    noAgencyWarning:
+      "Ajans seçilmedi: kayıtlar hiçbir ajansa bağlanmayacak. Ajans adına giriş yapıyorsanız yukarıdan seçin.",
+    source: "Kaynak",
+    sourcePlaceholder: "Örn. Sunum günü 28 Kasım",
+    paste: "Listeyi buraya yapıştırın",
+    pastePlaceholder:
+      "Ad Soyad\tTelefon\tE-posta\tNot\nAyşe Yılmaz\t+90 533 000 00 00\tayse@ornek.com\t2+1 ile ilgilendi",
+    file: "Dosya seç (.xlsx, .csv)",
+    template: "Excel şablonu indir",
+    parsedCount: "{n} satır okundu",
+    maxRows: "Tek seferde en fazla {n} satır eklenebilir. Listeyi bölerek ekleyin.",
+    check: "Kontrol et",
+    checking: "Kontrol ediliyor…",
+    create: "{n} kişiyi ekle",
+    creating: "Ekleniyor…",
+    recheck: "Liste veya seçimler değişti. Eklemeden önce yeniden kontrol edin.",
+    summary:
+      "{ready} kişi eklenecek · {existing} kişi CRM'de zaten var · {dup} listede tekrar · {invalid} hatalı satır",
+    createdSummary: "{created} kişi eklendi. {skipped} satır atlandı.",
+    existingNoAgency: "ajans bağlı değil",
+    duplicateOf: "{n}. satırla aynı telefon",
+    priorityNote:
+      "Toplu eklenen kişiler “Yeni” önceliği almaz, böylece web'den gelen taze başvuruların önüne geçmez. Liste filtresinden ajansı seçerek hepsini görebilirsiniz. CRM'de zaten kayıtlı kişiler atlanır; ajans bağlantısını lead detayından ekleyebilirsiniz.",
+    table: {
+      row: "#",
+      name: "Ad Soyad",
+      phone: "Telefon",
+      email: "E-posta",
+      result: "Sonuç",
+    },
+    status: {
+      READY: "Eklenecek",
+      CREATED: "Eklendi",
+      INVALID: "Hatalı",
+      DUPLICATE_IN_BATCH: "Listede tekrar",
+      EXISTING: "CRM'de mevcut",
+    },
+    reasons: {
+      FULL_NAME_REQUIRED: "Ad soyad yok",
+      PHONE_REQUIRED: "Telefon yok",
+      PHONE_INVALID: "Telefon geçersiz",
+      EMAIL_INVALID: "E-posta geçersiz",
+      TOO_LONG: "Alan çok uzun",
+    },
+    errors: {
+      agency: "Seçilen ajans bulunamadı. Sayfayı yenileyip tekrar seçin.",
+      forbidden: "Toplu lead girişi için yetkiniz yok.",
+      notDeployed: "Sunucu bu özelliği henüz desteklemiyor (API güncellenmemiş).",
+      generic: "Liste gönderilemedi. Lütfen tekrar deneyin.",
+      emptyFile: "Dosyada sayfa bulunamadı.",
+      fileType: "Yalnızca .xlsx veya .csv dosyası seçebilirsiniz.",
+    },
+  },
 },
 
 
@@ -531,6 +606,12 @@ activityTypes: {
 },
 
 leadDetail: {
+  agency: "Ajans",
+  agencyNone: "Ajans bağlı değil",
+  linkAgency: "Ajansa bağla",
+  saveAgency: "Kaydet",
+  agencyChangeLocked: "Bağlı ajansı yalnızca yönetici veya admin değiştirebilir.",
+  agencyUpdated: "Ajans bağlantısı kaydedildi.",
   idMissing: "Sayfa hatası: Lead ID bulunamadı.",
   loadingLead: "Lead yükleniyor…",
   backToActiveLeads: "Aktif Leadler",

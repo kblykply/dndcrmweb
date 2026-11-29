@@ -8,6 +8,7 @@ import LeadAvatar from "@/app/_ui/LeadAvatar";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 
 type UserLite = { id: string; name: string; email: string; role: string };
+type AgencyOption = { id: string; name: string; city?: string | null };
 
 const CALL_OUTCOMES = [
   { key: "OPENED", labelKey: "leadOutcomes.OPENED", fallback: "Opened / Connected" },
@@ -98,6 +99,10 @@ export default function LeadDetailPage() {
   const [managerId, setManagerId] = useState("");
   const [salesId, setSalesId] = useState("");
 
+  const [agencies, setAgencies] = useState<AgencyOption[]>([]);
+  const [agencyDraft, setAgencyDraft] = useState("");
+  const [agencyNotice, setAgencyNotice] = useState<string | null>(null);
+
   const [actType, setActType] = useState("CALL");
   const [callOutcome, setCallOutcome] =
     useState<(typeof CALL_OUTCOMES)[number]["key"]>("NO_ANSWER");
@@ -122,6 +127,16 @@ export default function LeadDetailPage() {
   const canAssignToSales = isManager && (isManagerReview || isAssigned);
   const canClose = isSales && isAssigned;
 
+  // Mirrors the API: callcenter edits core fields only before the manager stage,
+  // and only managers/admins may move or remove an existing agency link.
+  const canEditCore =
+    role === "ADMIN" ||
+    role === "MANAGER" ||
+    (role === "CALLCENTER" &&
+      (status === "NEW" || status === "WORKING" || status === "SALES_READY"));
+  const agencyLocked = Boolean(lead?.agencyId) && role !== "ADMIN" && role !== "MANAGER";
+  const canEditAgency = canEditCore && !agencyLocked;
+
   async function load() {
     if (!id) {
       setErr(t("leadDetail.idMissing"));
@@ -138,6 +153,7 @@ export default function LeadDetailPage() {
       setLead(data);
       setManagerId(data?.assignedManagerId || "");
       setSalesId(data?.assignedSalesId || "");
+      setAgencyDraft(data?.agencyId || "");
     } catch (e: any) {
       setLead(null);
       setErr(normalizeErrorMessage(e?.message || e, locale));
@@ -160,6 +176,40 @@ export default function LeadDetailPage() {
       setSales(Array.isArray(reps) ? reps : []);
     } catch {
       // ignore
+    }
+  }
+
+  async function loadAgencies() {
+    try {
+      const res = await authedFetch("/leads/agency-options");
+      setAgencies(Array.isArray(res?.items) ? res.items : []);
+    } catch {
+      setAgencies([]);
+    }
+  }
+
+  async function saveAgency() {
+    if (!id) return;
+    setErr(null);
+    setAgencyNotice(null);
+    setActionLoading("agency");
+
+    try {
+      await authedFetch(`/leads/${id}/core`, {
+        method: "PATCH",
+        body: JSON.stringify({ agencyId: agencyDraft || null }),
+      });
+      await load();
+      setAgencyNotice(t("leadDetail.agencyUpdated"));
+    } catch (e: any) {
+      const message = String(e?.message || e);
+      setErr(
+        message.includes("change the agency")
+          ? t("leadDetail.agencyChangeLocked")
+          : normalizeErrorMessage(message, locale),
+      );
+    } finally {
+      setActionLoading(null);
     }
   }
 
@@ -266,6 +316,12 @@ export default function LeadDetailPage() {
     loadUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, id]);
+
+  useEffect(() => {
+    if (!mounted || !canEditCore || agencies.length > 0) return;
+    loadAgencies();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, canEditCore]);
 
   useEffect(() => {
     if (actType !== "CALL") return;
@@ -467,6 +523,52 @@ export default function LeadDetailPage() {
                     {t("leadDetail.manager")}: <b>{lead.assignedManager?.email || "-"}</b> •{" "}
                     {t("leadDetail.sales")}: <b>{lead.assignedSales?.email || "-"}</b>
                   </div>
+                  <div className="muted" data-testid="lead-agency">
+                    {t("leadDetail.agency")}:{" "}
+                    <b>{lead.agency?.name || t("leadDetail.agencyNone")}</b>
+                  </div>
+
+                  {canEditAgency ? (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <select
+                        value={agencyDraft}
+                        onChange={(e) => {
+                          setAgencyDraft(e.target.value);
+                          setAgencyNotice(null);
+                        }}
+                        aria-label={t("leadDetail.linkAgency")}
+                        style={{ flex: "1 1 220px" }}
+                        data-testid="lead-agency-select"
+                      >
+                        <option value="">{t("leadDetail.agencyNone")}</option>
+                        {agencies.map((agency) => (
+                          <option key={agency.id} value={agency.id}>
+                            {agency.city ? `${agency.name} · ${agency.city}` : agency.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={saveAgency}
+                        disabled={
+                          actionLoading !== null ||
+                          agencyDraft === (lead.agencyId || "")
+                        }
+                      >
+                        {actionLoading === "agency"
+                          ? t("common.loading")
+                          : lead.agencyId
+                            ? t("leadDetail.saveAgency")
+                            : t("leadDetail.linkAgency")}
+                      </button>
+                    </div>
+                  ) : agencyLocked && canEditCore ? (
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {t("leadDetail.agencyChangeLocked")}
+                    </div>
+                  ) : null}
+                  {agencyNotice ? (
+                    <div style={{ fontSize: 12, color: "#15803d" }}>{agencyNotice}</div>
+                  ) : null}
                 </div>
 
                 {(isCallcenter || isAdmin) ? (

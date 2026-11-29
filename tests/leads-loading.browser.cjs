@@ -106,6 +106,8 @@ async function main() {
         body = { id: "synthetic-activity" };
       } else if (request.method() === "GET" && path === "/notifications") body = [];
       else if (request.method() === "GET" && path === "/notifications/unread-count") body = { unread: 0 };
+      // Agency names for the lead forms and the agency filter.
+      else if (request.method() === "GET" && path === "/leads/agency-options") body = { items: [] };
       else { unexpected.push(`${request.method()} ${url.href}`); body = {}; }
       await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(body) });
     });
