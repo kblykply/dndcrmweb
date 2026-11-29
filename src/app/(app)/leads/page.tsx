@@ -5,6 +5,7 @@ import Link from "next/link";
 import { authedFetch } from "@/lib/authedFetch";
 import { getUser } from "@/lib/auth";
 import LeadAvatar from "../../_ui/LeadAvatar";
+import ExcelImportButton from "@/app/_ui/ExcelImportButton";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 
 const STATUSES = [
@@ -479,6 +480,11 @@ export default function LeadsPage() {
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {canCreate && <ExcelImportButton
+            kind="leads"
+            locale={locale}
+            onImported={() => void load(1, statusFilter, q, pageSize, interestFilter)}
+          />}
           <button
             onClick={() => setShowCreate((v) => !v)}
             className={canCreate ? "primary" : ""}

@@ -1,0 +1,25 @@
+.dialog {
+  width: min(640px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius, 14px);
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.dialog::backdrop { background: rgb(15 23 42 / 46%); }
+.body { display: grid; gap: 16px; padding: 20px; }
+.actions, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.actions { justify-content: space-between; }
+.actions h2 { margin: 0; font-size: 18px; }
+.footer { justify-content: flex-end; }
+.field { display: grid; gap: 6px; font-weight: 650; min-width: 0; }
+.assignments { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.tableWrap, .result { border: 1px solid var(--stroke); border-radius: 9px; padding: 10px; overflow: auto; }
+.tableWrap table { width: 100%; text-align: start; }
+.tableWrap caption { text-align: start; font-weight: 700; padding-bottom: 6px; }
+.tableWrap td, .tableWrap th { padding: 4px; text-align: start; overflow-wrap: anywhere; }
+.result ul { margin: 8px 0 0; max-height: 176px; overflow: auto; padding-inline-start: 22px; }
+.error { color: var(--danger, #b42318); }

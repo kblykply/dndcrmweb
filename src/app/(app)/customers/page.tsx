@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import CustomerPageHeader from "@/app/_ui/CustomerPageHeader";
+import ExcelImportButton from "@/app/_ui/ExcelImportButton";
 import { useEffect, useMemo, useState } from "react";
 import { authedFetch } from "@/lib/authedFetch";
 import { canBeCustomerOwner } from "@/lib/customer-owner";
@@ -480,6 +481,14 @@ export default function CustomersPage() {
           {loading ? t("common.loading") : t("common.refresh")}
         </button>
 
+        {canCreate && <ExcelImportButton
+          kind="customers"
+          locale={locale}
+          agencies={role !== "AFTERSALES" ? agencies : undefined}
+          owners={!isSales ? ownerUsers : undefined}
+          ownerLabel={isSales || role === "MANAGER" ? me?.name : undefined}
+          onImported={() => void load()}
+        />}
         {canCreate ? (
           <button
             className="primary"
