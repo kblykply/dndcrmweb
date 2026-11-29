@@ -53,14 +53,6 @@ type AgencyDetail = {
   }>;
   canSeeContactDetails?: boolean;
   canEdit?: boolean;
-  leads?: Array<{
-    id: string;
-    fullName: string;
-    status: string;
-    createdAt: string;
-    assignedSalesId?: string | null;
-  }>;
-  _count?: { leads?: number };
   notes?: Array<{
     id: string;
     note: string;
@@ -499,68 +491,6 @@ export default function AgencyDetailPage() {
           <div style={{ fontSize: 28, fontWeight: 900 }}>{stats.openTasks}</div>
         </div>
       </div>
-
-      {(() => {
-        const leadRows = agency.leads || [];
-        const leadTotal = agency._count?.leads ?? leadRows.length;
-        // Admins and managers open any lead; sales only the ones assigned to them.
-        const canOpenLead = (lead: { assignedSalesId?: string | null }) =>
-          isAdmin || isManager || (!!me?.id && lead.assignedSalesId === me.id);
-        return (
-          <div className="card" style={{ display: "grid", gap: 10 }} data-testid="agency-leads">
-            <div className="flex-between" style={{ gap: 10, flexWrap: "wrap" }}>
-              <div style={{ fontWeight: 900 }}>
-                {t("agencyDetail.leads.title")}{" "}
-                <span className="badge" style={{ marginLeft: 6 }}>
-                  {t("agencyDetail.leads.count").replace("{n}", String(leadTotal))}
-                </span>
-              </div>
-              {(isAdmin || isManager) && leadTotal > 0 ? (
-                <Link href={`/leads?agencyId=${encodeURIComponent(agency.id)}`}>
-                  {t("agencyDetail.leads.openList")}
-                </Link>
-              ) : null}
-            </div>
-
-            {leadTotal === 0 ? (
-              <div className="muted">{t("agencyDetail.leads.empty")}</div>
-            ) : leadRows.length === 0 ? (
-              <div className="muted">{t("agencyDetail.leads.hidden")}</div>
-            ) : (
-              <div style={{ maxHeight: 320, overflow: "auto" }}>
-                <table>
-                  <tbody>
-                    {leadRows.map((lead) => (
-                      <tr key={lead.id}>
-                        <td style={{ fontWeight: 700 }}>
-                          {canOpenLead(lead) ? (
-                            <Link href={`/leads/${lead.id}`}>{lead.fullName}</Link>
-                          ) : (
-                            lead.fullName
-                          )}
-                        </td>
-                        <td>
-                          <span className="badge">
-                            {safeTranslate(t, `leadStatuses.${lead.status}`, lead.status)}
-                          </span>
-                        </td>
-                        <td className="muted" style={{ fontSize: 12 }}>
-                          {formatDateTime(lead.createdAt, locale)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {leadTotal > leadRows.length && leadRows.length > 0 ? (
-              <div className="muted" style={{ fontSize: 12 }}>
-                {t("agencyDetail.leads.more").replace("{n}", String(leadRows.length))}
-              </div>
-            ) : null}
-          </div>
-        );
-      })()}
 
       <div className="card" style={{ display: "grid", gap: 12 }}>
         <div style={{ fontWeight: 900 }}>{t("agencyDetail.agencyInfo")}</div>

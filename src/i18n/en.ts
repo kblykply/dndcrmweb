@@ -402,14 +402,6 @@ taskPriorities: {
 },
 
 agencyDetail: {
-  leads: {
-    title: "Leads from this agency",
-    count: "{n} leads",
-    empty: "No leads are linked to this agency.",
-    hidden: "Names are shown only to the agency owner and managers.",
-    openList: "Open in lead list",
-    more: "Showing the first {n}.",
-  },
   agencyIdMissing: "Agency ID not found.",
   loadingAgency: "Loading agency…",
   notFoundTitle: "Agency Not Found",
@@ -521,73 +513,6 @@ leads: {
     callResult: "CALL RESULT",
     save: "SAVE",
   },
-  agencyLabel: "Agency",
-  agencyOptional: "Agency / realtor (optional)",
-  agencyNone: "No agency",
-  agencySearch: "Search agencies…",
-  agencyFilterAll: "All sources",
-  agencyFilterAny: "From agencies",
-  agencyFilterNone: "Without agency",
-  agencyOptionsError: "Could not load agencies.",
-  bulkButton: "Bulk Add Leads",
-  bulk: {
-    title: "Bulk lead entry (on behalf of an agency)",
-    intro:
-      "Add everyone an agency presented to in one go. Paste from Excel or choose an .xlsx / .csv file. Columns: Full name, Phone, Email (optional), Note (optional). Check first, then add.",
-    agency: "Agency / realtor",
-    noAgencyWarning:
-      "No agency selected: these leads will not be linked to an agency. Choose one above if you are entering them for an agency.",
-    source: "Source",
-    sourcePlaceholder: "e.g. Presentation day 28 November",
-    paste: "Paste the list here",
-    pastePlaceholder:
-      "Full name\tPhone\tEmail\tNote\nJane Doe\t+44 7700 900000\tjane@example.com\tInterested in 2+1",
-    file: "Choose file (.xlsx, .csv)",
-    template: "Download Excel template",
-    parsedCount: "{n} rows read",
-    maxRows: "At most {n} rows can be added at once. Split the list.",
-    check: "Check",
-    checking: "Checking…",
-    create: "Add {n} people",
-    creating: "Adding…",
-    recheck: "The list or selections changed. Check again before adding.",
-    summary:
-      "{ready} to add · {existing} already in the CRM · {dup} repeated in the list · {invalid} invalid rows",
-    createdSummary: "{created} people added. {skipped} rows skipped.",
-    existingNoAgency: "no agency linked",
-    duplicateOf: "same phone as row {n}",
-    priorityNote:
-      "Bulk-added people do not get the “New” priority, so they do not push fresh web enquiries down. Filter the list by agency to see them all. People already in the CRM are skipped; link the agency from the lead detail page.",
-    table: {
-      row: "#",
-      name: "Full name",
-      phone: "Phone",
-      email: "Email",
-      result: "Result",
-    },
-    status: {
-      READY: "To add",
-      CREATED: "Added",
-      INVALID: "Invalid",
-      DUPLICATE_IN_BATCH: "Repeated",
-      EXISTING: "Already in CRM",
-    },
-    reasons: {
-      FULL_NAME_REQUIRED: "Name missing",
-      PHONE_REQUIRED: "Phone missing",
-      PHONE_INVALID: "Invalid phone",
-      EMAIL_INVALID: "Invalid email",
-      TOO_LONG: "Field too long",
-    },
-    errors: {
-      agency: "The selected agency was not found. Reload and choose again.",
-      forbidden: "You do not have permission for bulk lead entry.",
-      notDeployed: "The server does not support this yet (API not updated).",
-      generic: "The list could not be sent. Please try again.",
-      emptyFile: "No sheet found in the file.",
-      fileType: "Choose an .xlsx or .csv file.",
-    },
-  },
 },
 
 
@@ -602,12 +527,6 @@ activityTypes: {
 },
 
 leadDetail: {
-  agency: "Agency",
-  agencyNone: "No agency linked",
-  linkAgency: "Link to agency",
-  saveAgency: "Save",
-  agencyChangeLocked: "Only a manager or admin can change the linked agency.",
-  agencyUpdated: "Agency link saved.",
   idMissing: "Page error: Lead ID not found.",
   loadingLead: "Loading lead…",
   backToActiveLeads: "Active Leads",
