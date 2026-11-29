@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import AppShell from "../_ui/AppShell";
 import { navigationForRole } from "../_ui/navigation";
 import { authedFetch } from "@/lib/authedFetch";
-import { AUTH_SESSION_CHANGED_EVENT, getAccessToken, updateSessionUser, getUser } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, getAccessToken, getAuthSessionVersion, updateSessionUser, getUser } from "@/lib/auth";
 
 function inArea(pathname: string, path: string) {
   return pathname === path || pathname.startsWith(path + "/");
@@ -23,8 +23,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
     window.addEventListener("storage", syncUser);
     let active = true;
+    const sessionVersion = getAuthSessionVersion();
     if (getAccessToken()) void authedFetch("/auth/me").then((user) => {
-      if (active && user?.id && user?.role) updateSessionUser(user);
+      if (active && sessionVersion === getAuthSessionVersion() && user?.id && user?.role) updateSessionUser(user);
     }).catch(() => undefined);
 
     function resolveTheme() {

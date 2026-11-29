@@ -3,7 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { clearSession, getUser } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, clearSession, getUser } from "@/lib/auth";
+import { refreshAccessToken } from "@/lib/authedFetch";
+import { useLanguage } from "./LanguageProvider";
 
 function initials(name?: string) {
   const n = (name || "").trim();
@@ -73,6 +75,10 @@ const skeletonAvatarStyle: React.CSSProperties = {
 };
 
 export default function TopbarUser({ restricted = false }: { restricted?: boolean }) {
+  const { locale } = useLanguage();
+  const tr = locale === "tr";
+  const [changingMode, setChangingMode] = useState(false);
+  const [modeError, setModeError] = useState("");
   const [mounted, setMounted] = useState(false);
   const [me, setMe] = useState<any>(null);
   const [open, setOpen] = useState(false);
@@ -88,19 +94,44 @@ export default function TopbarUser({ restricted = false }: { restricted?: boolea
     setMounted(true);
     setMe(getUser());
 
+    const syncUser = () => setMe(getUser());
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
+    window.addEventListener("storage", syncUser);
+    const cleanup = () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
+      window.removeEventListener("storage", syncUser);
+    };
+
     const saved = localStorage.getItem("crm-theme") as "light" | "dark" | null;
 
     if (saved) {
       document.documentElement.setAttribute("data-theme", saved);
       setTheme(saved);
-      return;
+      return cleanup;
     }
 
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const initialTheme = prefersDark ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", initialTheme);
     setTheme(initialTheme);
+    return cleanup;
   }, []);
+
+  async function switchMode() {
+    if (!me?.salesModeEnabled || changingMode) return;
+    const next = me.role === "SALES" ? "CALLCENTER" : "SALES";
+    setChangingMode(true);
+    setModeError("");
+    try {
+      await refreshAccessToken(next);
+      if (getUser()?.role !== next) throw new Error("Work mode unavailable");
+      window.location.assign(next === "SALES" ? "/my-customers" : "/leads");
+    } catch {
+      setModeError(tr ? "Çalışma modu değiştirilemedi." : "Could not change work mode.");
+    } finally {
+      setChangingMode(false);
+    }
+  }
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -120,7 +151,7 @@ export default function TopbarUser({ restricted = false }: { restricted?: boolea
     let left = rect.right - width;
     left = Math.max(margin, Math.min(left, window.innerWidth - margin - width));
 
-    const estimatedHeight = 220;
+    const estimatedHeight = getUser()?.salesModeEnabled ? 300 : 220;
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
 
@@ -287,6 +318,22 @@ export default function TopbarUser({ restricted = false }: { restricted?: boolea
                   {me?.email || "-"}
                 </div>
               </div>
+
+              {!!me?.salesModeEnabled && (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {me.role === "SALES"
+                      ? (tr ? "Satış modu" : "Sales mode")
+                      : (tr ? "Çağrı merkezi modu" : "Call center mode")}
+                  </span>
+                  <button type="button" onClick={() => void switchMode()} disabled={changingMode}>
+                    {me.role === "SALES"
+                      ? (tr ? "Çağrı merkezine geç" : "Switch to call center")
+                      : (tr ? "Satış moduna geç" : "Switch to sales")}
+                  </button>
+                  {modeError && <span role="alert">{modeError}</span>}
+                </div>
+              )}
 
               {!restricted && <Link
                 href="/profile"

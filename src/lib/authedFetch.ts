@@ -2,11 +2,21 @@ import { API } from "./api";
 import {
   authedHeaders,
   clearSession,
+  getAuthSessionVersion,
   getRefreshToken,
+  getUser,
   setAccessToken,
+  updateSessionUser,
 } from "./auth";
 
-async function refreshAccessToken() {
+export async function refreshAccessToken(workMode?: "CALLCENTER" | "SALES") {
+  const sessionVersion = getAuthSessionVersion();
+  const current = getUser();
+  const selectedMode =
+    workMode ??
+    (current?.salesModeEnabled && current.role === "SALES"
+      ? "SALES"
+      : undefined);
   const refreshToken = getRefreshToken();
 
   if (!refreshToken) {
@@ -19,10 +29,16 @@ async function refreshAccessToken() {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ refreshToken }),
+    body: JSON.stringify({ refreshToken, workMode: selectedMode }),
     cache: "no-store",
   });
 
+  const isCurrentSession = () =>
+    getAuthSessionVersion() === sessionVersion &&
+    getRefreshToken() === refreshToken &&
+    getUser()?.id === current?.id &&
+    getUser()?.role === current?.role;
+  if (!isCurrentSession()) throw new Error("Session changed");
   if (!res.ok) {
     clearSession();
 
@@ -34,13 +50,20 @@ async function refreshAccessToken() {
   }
 
   const data = await res.json();
+  if (!isCurrentSession()) throw new Error("Session changed");
 
   if (!data?.accessToken) {
     clearSession();
     throw new Error("Refresh failed");
   }
 
-  setAccessToken(data.accessToken);
+  if (data.user?.id && data.user?.role) {
+    if (current?.id && data.user.id !== current.id)
+      throw new Error("Session changed");
+    updateSessionUser(data.user, data.accessToken);
+  } else {
+    setAccessToken(data.accessToken);
+  }
 
   return data.accessToken;
 }
@@ -62,7 +85,11 @@ async function parseError(res: Response) {
   }
 }
 
-export async function authedFetch(path: string, init: RequestInit = {}, responseType?: "blob") {
+export async function authedFetch(
+  path: string,
+  init: RequestInit = {},
+  responseType?: "blob",
+) {
   const makeRequest = (headersOverride?: Record<string, string>) => {
     const isFormData =
       typeof FormData !== "undefined" && init.body instanceof FormData;
@@ -104,7 +131,10 @@ export async function authedFetch(path: string, init: RequestInit = {}, response
   }
 
   if (!res.ok) {
-    throw Object.assign(new Error((await parseError(res)) || `Request failed (${res.status})`), { status: res.status });
+    throw Object.assign(
+      new Error((await parseError(res)) || `Request failed (${res.status})`),
+      { status: res.status },
+    );
   }
 
   if (responseType === "blob") return res.blob();

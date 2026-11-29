@@ -3,13 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { authedFetch } from "@/lib/authedFetch";
-import {
-  getUser,
-  getAccessToken,
-  getRefreshToken,
-  clearSession,
-  setAccessToken,
-} from "@/lib/auth";
+import { canBeCustomerOwner } from "@/lib/customer-owner";
+import { getUser } from "@/lib/auth";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import { COUNTRIES, NATIONALITY_BY_COUNTRY } from "@/lib/locationData";
 import {
@@ -435,11 +430,7 @@ export default function CustomerDetailPage() {
     try {
       const usersRes = await authedFetch("/users?all=true");
       const merged = Array.isArray(usersRes)
-        ? usersRes.filter(
-            (u) =>
-              u?.isActive !== false &&
-              ["SALES", "MANAGER", "ADMIN"].includes(u?.role),
-          )
+        ? usersRes.filter(canBeCustomerOwner)
         : [];
       const unique = Array.from(
         new Map(merged.map((u) => [u.id, u])).values(),
@@ -631,67 +622,10 @@ export default function CustomerDetailPage() {
       formData.append("file", file);
       formData.append("type", type);
 
-      const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ||
-        process.env.NEXT_PUBLIC_API_BASE_URL ||
-        "";
-
-      if (!apiBase) {
-        throw new Error("API base URL is missing");
-      }
-
-      const uploadToken = getAccessToken();
-      const refreshToken = getRefreshToken();
-
-      let res = await fetch(
-        `${apiBase}/customers/${customer.id}/documents/upload`,
-        {
-          method: "POST",
-          headers: uploadToken
-            ? { Authorization: `Bearer ${uploadToken}` }
-            : undefined,
-          body: formData,
-        },
-      );
-
-      if (res.status === 401 && refreshToken) {
-        const refreshRes = await fetch(`${apiBase}/auth/refresh`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ refreshToken }),
-        });
-
-        if (!refreshRes.ok) {
-          clearSession();
-
-          if (typeof window !== "undefined") {
-            window.location.href = "/";
-          }
-
-          throw new Error("Session expired");
-        }
-
-        const data = await refreshRes.json();
-        setAccessToken(data.accessToken);
-
-        res = await fetch(
-          `${apiBase}/customers/${customer.id}/documents/upload`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${data.accessToken}`,
-            },
-            body: formData,
-          },
-        );
-      }
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || "Upload failed");
-      }
+      await authedFetch(`/customers/${customer.id}/documents/upload`, {
+        method: "POST",
+        body: formData,
+      });
 
       await loadCustomer();
     } catch (e: any) {

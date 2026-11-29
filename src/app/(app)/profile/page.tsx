@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { API } from "@/lib/api";
-import {
-  clearSession,
-  getAccessToken,
-  getRefreshToken,
-  getUser,
-  setAccessToken,
-  setSession,
-} from "@/lib/auth";
+import { authedFetch } from "@/lib/authedFetch";
+import { getUser, updateSessionUser } from "@/lib/auth";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import CustomerWorkspace from "./CustomerWorkspace";
 
@@ -65,56 +58,11 @@ export default function ProfileSettings() {
     setSaving(true);
 
     try {
-      const token = getAccessToken();
-      const refreshToken = getRefreshToken();
-
-      if (!token || !refreshToken) {
-        throw new Error("Not logged in");
-      }
-
       const fd = new FormData();
       fd.append("file", file);
-
-      let res = await fetch(`${API}/users/me/avatar`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
-      });
-
-      if (res.status === 401 && refreshToken) {
-        const refreshRes = await fetch(`${API}/auth/refresh`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken }),
-        });
-
-        if (!refreshRes.ok) {
-          clearSession();
-          window.location.href = "/";
-          throw new Error("Session expired");
-        }
-
-        const refreshData = await refreshRes.json();
-        setAccessToken(refreshData.accessToken);
-
-        res = await fetch(`${API}/users/me/avatar`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${refreshData.accessToken}` },
-          body: fd,
-        });
-      }
-
-      if (!res.ok) {
-        throw new Error(await res.text());
-      }
-
-      const data = await res.json();
-      const updatedUser = {
-        ...(me || {}),
-        avatarUrl: data.avatarUrl,
-      };
-
-      setSession(updatedUser, getAccessToken() || token, refreshToken);
+      const data = await authedFetch("/users/me/avatar", { method: "POST", body: fd });
+      const updatedUser = { ...getUser(), avatarUrl: data.avatarUrl };
+      updateSessionUser(updatedUser);
       setMe(updatedUser);
       setFile(null);
     } catch (e: any) {

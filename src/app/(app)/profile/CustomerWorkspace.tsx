@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { authedFetch } from "@/lib/authedFetch";
+import { isSalesRepresentative } from "@/lib/customer-owner";
 import { getUser } from "@/lib/auth";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import { projectLabel as catalogProjectLabel } from "@/lib/projects";
@@ -247,7 +248,7 @@ export default function CustomerWorkspace() {
             .filter(
               (u) =>
                 u?.isActive !== false &&
-                (u?.role === "SALES" || u?.role === "MANAGER"),
+                (isSalesRepresentative(u) || u?.role === "MANAGER"),
             )
             .sort((a, b) =>
               `${a.role || ""} ${a.name || ""}`.localeCompare(

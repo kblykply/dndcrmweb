@@ -25,6 +25,7 @@ type UserRow = {
   role: Role;
   managerId?: string | null;
   entryAgencyId?: string | null;
+  salesModeEnabled?: boolean;
   entryAgency?: { id: string; name: string } | null;
   isActive: boolean;
   avatarUrl?: string | null;
@@ -156,6 +157,7 @@ export default function AdminUserDetailPage() {
   const [role, setRole] = useState<Role>("CALLCENTER");
   const [managerId, setManagerId] = useState("");
   const [entryAgencyId, setEntryAgencyId] = useState("");
+  const [salesModeEnabled, setSalesModeEnabled] = useState(false);
   const [isActive, setIsActive] = useState(true);
 
   const isAdmin = me?.role === "ADMIN";
@@ -195,6 +197,7 @@ export default function AdminUserDetailPage() {
       setManagerId(nextUser.managerId || "");
       setEntryAgencyId(nextUser.entryAgencyId || "");
       setIsActive(nextUser.isActive);
+      setSalesModeEnabled(nextUser.salesModeEnabled === true);
 
       const managerList = allRows.filter(
         (u) => (u.role === "MANAGER" || u.role === "ADMIN") && u.isActive,
@@ -225,6 +228,7 @@ export default function AdminUserDetailPage() {
           managerId: managerRequired ? managerId || null : null,
           isActive,
           entryAgencyId: role === "AGENCY_ENTRY" ? entryAgencyId : null,
+          ...(role === "CALLCENTER" ? { salesModeEnabled } : {}),
         }),
       });
 
@@ -462,6 +466,18 @@ export default function AdminUserDetailPage() {
               ))}
             </select>
           </label>
+
+          {role === "CALLCENTER" && (
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={salesModeEnabled}
+                onChange={(event) => setSalesModeEnabled(event.target.checked)}
+                disabled={!isAdmin}
+              />
+              <span>{locale === "tr" ? "Satış modunu etkinleştir" : "Enable sales mode"}</span>
+            </label>
+          )}
 
           {role === "AGENCY_ENTRY" && <AgencyEntryAssignment value={entryAgencyId} onChange={setEntryAgencyId} initialName={user?.entryAgency?.name} disabled={!isAdmin} />}
 
