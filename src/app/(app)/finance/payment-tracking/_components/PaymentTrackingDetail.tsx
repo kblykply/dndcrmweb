@@ -355,7 +355,8 @@ export default function PaymentTrackingDetail({
   const item = data.item,
     tracking = item.tracking;
   const customerActionsBlocked = !customerActionsAllowed(item);
-  const disabled = !!saving || loading || conflict || !item.canTrack || customerActionsBlocked;
+  const assignmentDisabled = !!saving || loading || conflict;
+  const disabled = assignmentDisabled || !item.canTrack || customerActionsBlocked;
   const currency = currencyName(item.identity.currency, tr);
   const sourceOverdue = item.overdueAmount != null && item.overdueAmount > 0;
   const installments = data.portfolio.installments
@@ -489,7 +490,7 @@ export default function PaymentTrackingDetail({
             <SalesFollowupAssignment
               data={data}
               tr={tr}
-              disabled={disabled}
+              disabled={assignmentDisabled}
               error={error}
               onSave={(userId, expectedVersion) => act({ type: "followup-assignment", userId, expectedVersion })}
             />

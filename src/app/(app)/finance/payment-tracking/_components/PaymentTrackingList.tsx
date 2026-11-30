@@ -998,7 +998,7 @@ export default function PaymentTrackingList({
                         </Link>}
                         {blocked && <span className={s.closureBadge}>
                           {row.unallocatedCredit?.status === "blocked"
-                            ? t("Kapatılmamış hesap · İşlemler kapalı", "Unallocated credit · Actions blocked")
+                            ? t("Kapatılmamış hesap · Cari işlemleri kapalı", "Unallocated credit · Payment actions blocked")
                             : t("Kapatma kontrolü bekleniyor", "Closure check pending")}
                         </span>}
                         <small>
@@ -1082,13 +1082,13 @@ export default function PaymentTrackingList({
                         )}
                       </td>
                       {salesMode && (
-                        <td className={s.assignmentCell}>
+                        <td className={s.assignmentCell} onClick={(event) => event.stopPropagation()}>
                           <SalesFollowupCell
                             row={row}
                             tr={tr}
                             canAssign={data.canAssignFollowup === true}
                             assignees={data.followupAssignees || []}
-                            disabled={loading || blocked}
+                            disabled={loading}
                             onAssigned={async (updated) => {
                               const patch = (current: ListData): ListData => ({
                                 ...current,
