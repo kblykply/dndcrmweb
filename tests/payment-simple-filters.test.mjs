@@ -25,6 +25,14 @@ test("queryless entry explicitly requests normal sales instead of the API all-ty
   assert.equal(readFilters(new URLSearchParams("paymentKind=invalid")).paymentKind, "sale");
 });
 
+test("payment pages start with all currencies and respect a chosen currency", () => {
+  assert.equal(query(readFilters(new URLSearchParams())).get("currency"), "__ALL__");
+  assert.equal(query(readFilters(new URLSearchParams("q=lv+a28"))).get("currency"), "__ALL__");
+  assert.equal(readFilters(new URLSearchParams("q=lv+a28&currency=GBP")).currency, "GBP");
+  assert.equal(readFilters(new URLSearchParams("q=lv+a28&currency=")).currency, "__ALL__");
+  assert.equal(readFilters(new URLSearchParams("balanceMin=100")).currency, "");
+});
+
 test("every payment type survives normalized query, exact cache key and returnTo round trips", () => {
   const keys = new Set();
   for (const paymentKind of paymentKinds) {

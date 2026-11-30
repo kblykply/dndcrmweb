@@ -53,7 +53,7 @@ export const defaults = {
   projectGroup: "",
   q: "",
   project: "",
-  currency: "",
+  currency: ALL_CURRENCIES,
   scope: "all",
   assignee: "all",
   priority: "all",
@@ -164,6 +164,8 @@ export function readFilters(params: URLSearchParams): Filters {
     : 25;
   next.sortDir = params.get("sortDir") === "asc" ? "asc" : "desc";
   next.q = next.q.trim();
+  // Legacy links with amount bounds used the source's default single currency.
+  if (!params.get("currency")) next.currency = hasAmountFilter(next) ? "" : defaults.currency;
   next.invoiceOk = readInvoiceOk(next.invoiceOk, defaults.invoiceOk);
   return next;
 }

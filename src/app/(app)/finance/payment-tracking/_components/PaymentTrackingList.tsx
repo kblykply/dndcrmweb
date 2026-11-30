@@ -67,6 +67,8 @@ import {
 } from "../_lib/list-cache";
 import {
   defaults,
+  changeFilterCurrency,
+  hasAmountFilter,
   readFilters,
   query,
   filterErrors,
@@ -76,6 +78,7 @@ import {
 
 import { hasInvoiceOkContract } from "../_lib/invoice-ok";
 import {
+  ALL_CURRENCIES,
   currencyToken,
   hasCurrencyContract,
   selectedCurrencyToken,
@@ -1112,6 +1115,16 @@ export default function PaymentTrackingList({
                   {t(
                     "Bu filtrelerle eşleşen takip dosyası yok.",
                     "No payment cases match these filters.",
+                  )}
+                  {filters.q && filters.currency !== ALL_CURRENCIES && !hasAmountFilter(draft) && (
+                    <button
+                      type="button"
+                      className={s.button}
+                      disabled={loading}
+                      onClick={() => apply(changeFilterCurrency({ ...draft, q: filters.q }, ALL_CURRENCIES))}
+                    >
+                      {t("Tüm para birimlerinde ara", "Search all currencies")}
+                    </button>
                   )}
                 </div>
               )}
