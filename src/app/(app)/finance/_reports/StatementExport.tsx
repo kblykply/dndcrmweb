@@ -1,11 +1,10 @@
 "use client";
 import { authedFetch } from "@/lib/authedFetch";
-import type { PaymentTrackingDetail } from "../payment-tracking/_lib/types";
 import { requireSourceAudit } from "../payment-tracking/_lib/source-integrity";
 import { requireCustomerActions } from "../payment-tracking/_lib/closure-check";
 import { buildReceiptReport } from "./receipts";
 import { requestReceiptReport } from "./receipt-request";
-import { buildStatementReport } from "./build";
+import { buildStatementReport, type StatementReportData } from "./build";
 import { downloadFinanceReport } from "./download";
 import { reportSessionGuard } from "./session";
 import ExportMenu from "./ExportMenu";
@@ -17,6 +16,7 @@ export default function StatementExport({
   tr,
   disabled = false,
   salesMode = false,
+  reportEndpoint,
 }: {
   caseKey: string;
   dates: (string | null)[];
@@ -24,6 +24,7 @@ export default function StatementExport({
   tr: boolean;
   disabled?: boolean;
   salesMode?: boolean;
+  reportEndpoint?: string;
 }) {
   const years = [
     ...new Set(dates.flatMap((date) => (date ? [date.slice(0, 4)] : []))),
@@ -62,7 +63,7 @@ export default function StatementExport({
             : "Payment Schedule and Balance (Monthly)",
           period: "month",
         },
-        ...(currency
+        ...(currency && !reportEndpoint
           ? [
               {
                 value: "receipts",
@@ -75,7 +76,7 @@ export default function StatementExport({
           : []),
       ]}
       onExport={async (format, scope, period) => {
-        const allowed = reportSessionGuard(salesMode ? "sales" : "finance");
+        const allowed = reportSessionGuard(reportEndpoint ? "reports" : salesMode ? "sales" : "finance");
         if (scope === "receipts") {
           const data = await requestReceiptReport({
             endpoint: `${salesMode ? "/sales-ledger" : "/payment-tracking"}/${encodeURIComponent(caseKey)}/receipt-report`,
@@ -93,8 +94,8 @@ export default function StatementExport({
           return;
         }
         const data = (await authedFetch(
-          `${salesMode ? "/sales-ledger" : "/payment-tracking"}/${encodeURIComponent(caseKey)}/statement`,
-        )) as PaymentTrackingDetail;
+          reportEndpoint ?? `${salesMode ? "/sales-ledger" : "/payment-tracking"}/${encodeURIComponent(caseKey)}/statement`,
+        )) as StatementReportData;
         requireSourceAudit(data.source, tr);
         requireCustomerActions(data.item, tr);
         if (!allowed() || data.item.key !== caseKey)

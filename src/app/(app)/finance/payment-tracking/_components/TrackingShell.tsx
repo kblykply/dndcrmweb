@@ -19,6 +19,7 @@ import {
   getAuthSessionVersion,
   getUser,
 } from "@/lib/auth";
+import { canAccessFinance } from "@/lib/finance-access";
 import s from "../payment-tracking.module.css";
 
 function sessionKey() {
@@ -28,6 +29,7 @@ function sessionKey() {
     user?.role,
     user?.originalRole,
     !!user?.isPreview,
+    user?.financeReportsEnabled === true,
     getAuthSessionVersion(),
   ]);
 }
@@ -51,32 +53,24 @@ export function TrackingSessionBoundary({ children }: { children: ReactNode }) {
   return <Fragment key={identity}>{children}</Fragment>;
 }
 
-export function useTrackingAccess(salesMode = false) {
+export function useTrackingAccess(mode: boolean | "reports" = false) {
   const [access, setAccess] = useState<
     "checking" | "login" | "denied" | "allowed"
   >("checking");
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const user = getUser() as {
-        role?: string;
-        originalRole?: string;
-        isPreview?: boolean;
-      } | null;
+      const user = getUser();
+      const audience = mode === "reports" ? mode : mode ? "sales" : "finance";
       setAccess(
         !user
           ? "login"
-          : (salesMode
-                ? ["SALES", "ADMIN", "MANAGER"]
-                : ["ADMIN", "ACCOUNTING"]
-              ).includes(user.role || "") &&
-              user.originalRole !== "PREVIEW" &&
-              !user.isPreview
+          : canAccessFinance(user, audience)
             ? "allowed"
             : "denied",
       );
     });
     return () => cancelAnimationFrame(frame);
-  }, [salesMode]);
+  }, [mode]);
   return access;
 }
 
@@ -93,30 +87,36 @@ export function Access({
   access,
   tr,
   salesMode = false,
+  reportTitle,
 }: {
   access: string;
   tr: boolean;
   salesMode?: boolean;
+  reportTitle?: string;
 }) {
   if (access === "checking") return <Loading tr={tr} />;
   return (
     <section className={s.empty}>
       <ShieldCheck size={30} />
       <h1>
-        {salesMode
+        {reportTitle ?? (salesMode
           ? tr
             ? "Müşteri Carilerim"
             : "My Customer Accounts"
           : tr
             ? "Ödeme Takip"
-            : "Payment Tracking"}
+            : "Payment Tracking")}
       </h1>
       <p>
         {access === "login"
           ? tr
             ? "Devam etmek için giriş yapın."
             : "Sign in to continue."
-          : salesMode
+          : reportTitle
+            ? tr
+              ? "Bu ekran finans raporu yetkisi gerektirir."
+              : "This screen requires finance report access."
+            : salesMode
             ? tr
               ? "Bu çalışma alanı satışçı hesaplarına açıktır."
               : "This workspace is for salespeople."
@@ -126,7 +126,7 @@ export function Access({
       </p>
       <Link
         className={s.button}
-        href={access === "login" ? "/" : salesMode ? "/leads" : "/finance"}
+        href={access === "login" ? "/" : reportTitle ? "/profile" : salesMode ? "/leads" : "/finance"}
       >
         {tr ? "Geri dön" : "Go back"}
       </Link>

@@ -37,6 +37,14 @@ const ids = (groups) =>
     .sort();
 const all = items(navigationGroups).map((item) => item.id);
 
+test("finance report access adds the two reports only to the selected manager", () => {
+  const regular = ids(navigationForRole("MANAGER"));
+  const granted = ids(navigationForRole("MANAGER", true));
+  assert.deepEqual(granted.filter((id) => !regular.includes(id)), ["collection-report", "collection-table"]);
+  assert(!granted.includes("payment-tracking"));
+  assert.deepEqual(ids(navigationForRole("SALES", true)), ids(navigationForRole("SALES")));
+});
+
 test('agency entry role has exactly one module and no inherited employee links', () => {
   const navigation = navigationForRole('AGENCY_ENTRY');
   assert.deepEqual(ids(navigation), ['agency-customers']);

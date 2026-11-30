@@ -5,11 +5,14 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, RefreshCw, Info } from "lucide-react";
 import { authedFetch } from "@/lib/authedFetch";
+import { getUser } from "@/lib/auth";
+import { canAccessFinance } from "@/lib/finance-access";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import { useTrackingAccess } from "../../payment-tracking/_components/TrackingShell";
 import SourceFreshness from "../../payment-tracking/_components/SourceFreshness";
 import { useSourceRefresh } from "../../payment-tracking/_lib/useSourceRefresh";
-import { paymentListCacheTicket, invalidatePaymentListCache } from "../../payment-tracking/_lib/list-cache";
+import { invalidatePaymentListCache } from "../../payment-tracking/_lib/list-cache";
+import { reportSessionGuard } from "../../_reports/session";
 import { requireSourceAudit } from "../../payment-tracking/_lib/source-integrity";
 import { ALL_CURRENCIES, currencyToken } from "../../payment-tracking/_lib/list-currencies";
 import { paymentKindLabel } from "../../payment-tracking/_lib/payment-kinds";
@@ -54,7 +57,8 @@ export default function CollectionReport() {
   const t = (a: string, b: string) => tr ? a : b;
   const language = useRef(tr);
   useEffect(() => { language.current = tr; }, [tr]);
-  const access = useTrackingAccess();
+  const access = useTrackingAccess("reports");
+  const canOpenCase = canAccessFinance(getUser());
   const [ready, setReady] = useState(false);
   const [version, setVersion] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -96,7 +100,7 @@ export default function CollectionReport() {
     state.controller?.abort();
     const controller = new AbortController();
     state.controller = controller;
-    const session = paymentListCacheTicket();
+    const allowed = reportSessionGuard("reports");
     const abort = () => controller.abort();
     signal?.addEventListener("abort", abort, { once: true });
     if (!background) { setLoading(true); setError(""); }
@@ -108,8 +112,7 @@ export default function CollectionReport() {
       const next = await authedFetch(`/payment-collection-report?${params}`, { signal: controller.signal }) as CollectionReportData;
       if (id !== state.id || controller.signal.aborted) return;
       requireSourceAudit(next.source, language.current);
-      const currentSession = paymentListCacheTicket();
-      if (session.identity !== currentSession.identity || !currentSession.session) {
+      if (!allowed()) {
         confirmed.current = null;
         setData(null);
         throw new Error(language.current ? "Oturum değişti. Raporu yeniden yükleyin." : "Your session changed. Reload the report.");
@@ -268,8 +271,8 @@ export default function CollectionReport() {
     <h1>{title}</h1>
     <p role="status">{access === "checking" ? t("Yetki kontrol ediliyor…", "Checking access…") : access === "login"
       ? t("Devam etmek için giriş yapın.", "Sign in to continue.")
-      : t("Bu rapor yönetici ve muhasebe hesaplarına açıktır.", "This report is available to administrators and accounting accounts.")}</p>
-    {access !== "checking" && <Link className={s.button} href={access === "login" ? "/" : "/finance"}>{t("Geri dön", "Go back")}</Link>}
+      : t("Bu ekran finans raporu yetkisi gerektirir.", "This screen requires finance report access.")}</p>
+    {access !== "checking" && <Link className={s.button} href={access === "login" ? "/" : "/profile"}>{t("Geri dön", "Go back")}</Link>}
   </main>;
 
   return <main className={s.page}>
@@ -277,7 +280,7 @@ export default function CollectionReport() {
       <div><h1>{title}</h1><p className={s.subtitle}>{t("Vadeye göre kalan alacaklar", "Outstanding receivables by due date")}{shown && <> · {tr ? `${dateLabel(shown.source.asOf, tr)} itibarıyla` : `As of ${dateLabel(shown.source.asOf, tr)}`}</>}</p></div>
       <div className={s.headerTools}>
         <div className={s.actions}>
-          <Link className={s.button} href="/finance/payment-tracking"><ArrowLeft size={15} />{t("Ödeme Takip", "Payment Tracking")}</Link>
+          {canOpenCase && <Link className={s.button} href="/finance/payment-tracking"><ArrowLeft size={15} />{t("Ödeme Takip", "Payment Tracking")}</Link>}
           <button type="button" className={s.button} onClick={exportReport} disabled={!shown || pendingScope || backgroundError || shown?.source.freshness?.status !== "fresh"}><Download size={15} />{t("Excel / CSV", "Excel / CSV")}</button>
           <button type="button" className={s.button} onClick={refresh} disabled={loading} aria-label={t("Yenile", "Refresh")}><RefreshCw size={15} className={loading ? s.spin : ""} /></button>
         </div>
@@ -332,7 +335,7 @@ export default function CollectionReport() {
         <div className={s.disclosureBody}>
         <p className={s.muted}>{shown.detail.scope === "period" ? periodLabel : shown.detail.scope === "month" ? monthLabel(shown.detail.month, tr) : shown.source.asOf} · {t("Yalnız seçili kapsamdaki vadeler. Tüm ödeme dökümü için dosyayı açın.", "Dues within the selected scope. Open a case for its full payment history.")}</p>
         <div className={s.tableWrap}><table aria-label={detailLabel}><thead><tr><th>{t("Müşteri / daire", "Customer / unit")}</th><th>{t("Proje / temsilci", "Project / representative")}</th><th>{t("Döviz", "Currency")}</th><th>{t("Fatura OK", "Invoice OK")}</th><th>{t("Vade", "Due date")}</th><th>{t("Kalan tutar", "Outstanding")}</th></tr></thead>
-          <tbody>{shown.detail.rows.map((row) => <tr key={row.key}><td><Link className={s.caseLink} href={trackingHref(row.key)}>{row.customerName}</Link><small>{row.unitName}</small></td><td>{paymentProjectGroupLabel(row.projectGroup, tr)}<small>{row.representatives.join(" · ") || t("Temsilci belirtilmemiş", "Unassigned")}</small></td><td>{currencyName(row.currency, tr)}</td><td title={invoiceOkDetails(row.invoiceOk, tr)}>{invoiceOkText(row.invoiceOk, tr)}{invoiceOkText(row.invoiceOk, tr) !== invoiceOkDetails(row.invoiceOk, tr) && <small>{invoiceOkDetails(row.invoiceOk, tr)}</small>}</td><td>{dateLabel(row.earliestDueDate, tr)}{row.lastDueDate !== row.earliestDueDate && <small>{dateLabel(row.lastDueDate, tr)}</small>}</td><td>{money(row.currency === null ? null : periodOutstanding([row.totals]), tr)}</td></tr>)}</tbody>
+          <tbody>{shown.detail.rows.map((row) => <tr key={row.key}><td>{canOpenCase ? <Link className={s.caseLink} href={trackingHref(row.key)}>{row.customerName}</Link> : row.customerName}<small>{row.unitName}</small></td><td>{paymentProjectGroupLabel(row.projectGroup, tr)}<small>{row.representatives.join(" · ") || t("Temsilci belirtilmemiş", "Unassigned")}</small></td><td>{currencyName(row.currency, tr)}</td><td title={invoiceOkDetails(row.invoiceOk, tr)}>{invoiceOkText(row.invoiceOk, tr)}{invoiceOkText(row.invoiceOk, tr) !== invoiceOkDetails(row.invoiceOk, tr) && <small>{invoiceOkDetails(row.invoiceOk, tr)}</small>}</td><td>{dateLabel(row.earliestDueDate, tr)}{row.lastDueDate !== row.earliestDueDate && <small>{dateLabel(row.lastDueDate, tr)}</small>}</td><td>{money(row.currency === null ? null : periodOutstanding([row.totals]), tr)}</td></tr>)}</tbody>
         </table></div>
         {!shown.detail.rows.length && <p className={s.empty}>{t("Bu kapsamda eşleşen dosya yok.", "No matching cases in this scope.")}</p>}
         <div className={s.pagination}>

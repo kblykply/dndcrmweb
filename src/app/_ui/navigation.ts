@@ -5,6 +5,7 @@ export type NavigationItem = {
   icon: string;
   keywords?: readonly string[];
   roles?: readonly string[];
+  financeReports?: true;
   newTab?: boolean;
   aliases?: readonly string[];
 };
@@ -368,6 +369,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
         label: "nav.collectionReport",
         icon: "chart",
         roles: ["ADMIN", "ACCOUNTING"],
+        financeReports: true,
         keywords: [
           "tahsilat raporu",
           "aylık vade",
@@ -383,6 +385,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
         label: "nav.collectionTable",
         icon: "chart",
         roles: ["ADMIN", "ACCOUNTING"],
+        financeReports: true,
         keywords: ["tahsilat tablosu", "aylık tablo", "collection table"],
       },
     ],
@@ -492,7 +495,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
   },
 ];
 
-export function navigationForRole(role?: string): NavigationGroup[] {
+export function navigationForRole(role?: string, financeReportsEnabled = false): NavigationGroup[] {
   if (!role) return [];
   if (role === 'AGENCY_ENTRY') return [{
     id: 'agency-entry', label: 'nav.groups.sales', icon: 'customers',
@@ -502,7 +505,8 @@ export function navigationForRole(role?: string): NavigationGroup[] {
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => !item.roles || item.roles.includes(role),
+        (item) => !item.roles || item.roles.includes(role) ||
+          (item.financeReports && role === "MANAGER" && financeReportsEnabled),
       ),
     }))
     .filter((group) => group.items.length > 0);

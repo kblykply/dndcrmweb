@@ -88,6 +88,10 @@ export function updateSessionUser(
   const previous = getUser();
   if (accessToken) localStorage.setItem("accessToken", accessToken);
   localStorage.setItem("user", JSON.stringify({ ...previous, ...user }));
-  if (previous?.id !== user.id || previous?.role !== user.role) sessionVersion += 1;
+  if (previous?.id !== user.id || previous?.role !== user.role ||
+      ("financeReportsEnabled" in user &&
+       (previous?.financeReportsEnabled === true) !== (user.financeReportsEnabled === true))) {
+    sessionVersion += 1;
+  }
   sessionChanged();
 }

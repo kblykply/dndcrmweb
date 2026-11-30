@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { authedFetch } from "@/lib/authedFetch";
-import type { PaymentTrackingDetail } from "../payment-tracking/_lib/types";
+import type { StatementReportData } from "../_reports/build";
 import { requireSourceAudit } from "../payment-tracking/_lib/source-integrity";
 import {
   currencyName,
@@ -19,12 +19,17 @@ export default function CaseStatement({
   caseKey,
   importedAt,
   tr,
+  reportOnly,
 }: {
   caseKey: string;
   importedAt?: string | null;
   tr: boolean;
+  reportOnly: boolean;
 }) {
-  const [data, setData] = useState<PaymentTrackingDetail | null>(null);
+  const reportEndpoint = reportOnly
+    ? `/payment-installment-table/cases/${encodeURIComponent(caseKey)}/statement`
+    : undefined;
+  const [data, setData] = useState<StatementReportData | null>(null);
   const [error, setError] = useState("");
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
@@ -37,10 +42,10 @@ export default function CaseStatement({
     const read = () => {
       if (busy || controller.signal.aborted) return;
       busy = true;
-      authedFetch(`/payment-tracking/${encodeURIComponent(caseKey)}`, {
+      authedFetch(reportEndpoint ?? `/payment-tracking/${encodeURIComponent(caseKey)}`, {
         signal: controller.signal,
       })
-        .then((result: PaymentTrackingDetail) => {
+        .then((result: StatementReportData) => {
           if (controller.signal.aborted) return;
           requireSourceAudit(result.source, tr);
           if (
@@ -75,7 +80,7 @@ export default function CaseStatement({
       document.removeEventListener("visibilitychange", refresh);
       controller.abort();
     };
-  }, [caseKey, importedAt, tr]);
+  }, [caseKey, importedAt, reportEndpoint, tr]);
   if (error)
     return (
       <tr>
@@ -112,6 +117,7 @@ export default function CaseStatement({
               caseKey={caseKey}
               dates={lines.map((line) => line.dueDate)}
               tr={tr}
+              reportEndpoint={reportEndpoint}
             />
 
             {tr

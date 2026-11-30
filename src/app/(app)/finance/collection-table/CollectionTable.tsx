@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { authedFetch } from "@/lib/authedFetch";
+import { getUser } from "@/lib/auth";
+import { canAccessFinance } from "@/lib/finance-access";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import {
   Access,
@@ -39,7 +41,8 @@ export default function CollectionTable() {
   const { locale } = useLanguage(),
     tr = locale === "tr";
   const text = (a: string, b: string) => (tr ? a : b);
-  const access = useTrackingAccess();
+  const access = useTrackingAccess("reports");
+  const canOpenCase = canAccessFinance(getUser());
   const [currency, setCurrency] = useState("__ALL__"),
     [search, setSearch] = useState(""),
     [status] = useState("all");
@@ -146,7 +149,7 @@ export default function CollectionTable() {
     year,
     month,
   ]);
-  if (access !== "allowed") return <Access access={access} tr={tr} />;
+  if (access !== "allowed") return <Access access={access} tr={tr} reportTitle={text("Tahsilat Tablosu", "Collection Table")} />;
   const usable =
     !!data &&
     data.currency === currency &&
@@ -241,7 +244,7 @@ export default function CollectionTable() {
               },
             ]}
             onExport={async (format, scope, period) => {
-              const allowed = reportSessionGuard();
+              const allowed = reportSessionGuard("reports");
               const params = new URLSearchParams({
                 currency: ["general", "years", "past"].includes(scope)
                   ? "__ALL__"
@@ -640,12 +643,12 @@ export default function CollectionTable() {
                               {text("Ödeme satırı", "Installment")}{" "}
                               {row.sequence}
                             </span>
-                            <Link
+                            {canOpenCase && <Link
                               className={s.button}
                               href={trackingHref(row.caseKey)}
                             >
                               {text("Dosyayı aç", "Open case")}
-                            </Link>
+                            </Link>}
                           </div>
                         </td>
                       </tr>
@@ -655,6 +658,7 @@ export default function CollectionTable() {
                         caseKey={row.caseKey}
                         importedAt={data.source.importedAt}
                         tr={tr}
+                        reportOnly={!canOpenCase}
                       />
                     )}
                   </Fragment>

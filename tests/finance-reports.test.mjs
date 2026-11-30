@@ -331,10 +331,15 @@ test("sales report guards accept only explicit sales mode and revoke downloads o
     },
   }).outputText;
   const exports = {};
-  new Function("exports", "require", output)(exports, () => ({
-    getUser: () => user,
-    getAuthSessionVersion: () => version,
-  }));
+  new Function("exports", "require", output)(exports, (name) =>
+    name === "@/lib/auth"
+      ? {
+          getUser: () => user,
+          getAccessToken: () => "test-token",
+          getAuthSessionVersion: () => version,
+        }
+      : load(path.join(base, "lib/finance-access.ts")),
+  );
   assert.equal(exports.reportSessionGuard()(), false);
   const allowed = exports.reportSessionGuard("sales");
   assert.equal(allowed(), true);
@@ -351,6 +356,12 @@ test("sales report guards accept only explicit sales mode and revoke downloads o
     assert.equal(supervisor(), false);
     assert.equal(exports.reportSessionGuard("sales")(), false);
   }
+  user = { id: "manager", role: "MANAGER", financeReportsEnabled: true };
+  const reports = exports.reportSessionGuard("reports");
+  assert.equal(reports(), true);
+  assert.equal(exports.reportSessionGuard("finance")(), false);
+  user = { ...user, financeReportsEnabled: false };
+  assert.equal(reports(), false);
 });
 
 test("statement highlights only overdue unpaid balances and keeps incomplete totals unknown", () => {

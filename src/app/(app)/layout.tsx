@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import AppShell from "../_ui/AppShell";
 import { navigationForRole } from "../_ui/navigation";
 import { authedFetch } from "@/lib/authedFetch";
+import type { FinanceUser } from "@/lib/finance-access";
 import { AUTH_SESSION_CHANGED_EVENT, getAccessToken, getAuthSessionVersion, updateSessionUser, getUser } from "@/lib/auth";
 
 function inArea(pathname: string, path: string) {
@@ -13,7 +14,7 @@ function inArea(pathname: string, path: string) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [me, setMe] = useState<{ id?: string; role?: string } | null>(null);
+  const [me, setMe] = useState<(FinanceUser & { id?: string }) | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
@@ -114,7 +115,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <AppShell
       logoSrc={theme === "dark" ? "/dndwhite.png" : "/dndblack.png"}
       userId={me?.id}
-      navigation={navigationForRole(me?.role)}
+      navigation={navigationForRole(
+        me?.role,
+        me?.financeReportsEnabled === true && !me?.isPreview && me?.originalRole !== "PREVIEW",
+      )}
       restricted={me?.role === 'AGENCY_ENTRY'}
     >
       {me?.role === "CALLCENTER" && !callcenterAllowed ? null : <Fragment key={`${me?.id}:${me?.role}`}>{children}</Fragment>}

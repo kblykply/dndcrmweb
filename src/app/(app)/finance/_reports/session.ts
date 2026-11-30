@@ -1,5 +1,7 @@
-import { getAuthSessionVersion, getUser } from "@/lib/auth";
-export function reportSessionGuard(audience: "finance" | "sales" = "finance") {
+import { getAccessToken, getAuthSessionVersion, getUser } from "@/lib/auth";
+import { canAccessFinance, type FinanceAudience } from "@/lib/finance-access";
+
+export function reportSessionGuard(audience: FinanceAudience = "finance") {
   const user = getUser(),
     version = getAuthSessionVersion();
   return () => {
@@ -10,12 +12,8 @@ export function reportSessionGuard(audience: "finance" | "sales" = "finance") {
       user.id === current.id &&
       user.role === current.role &&
       version === getAuthSessionVersion() &&
-      (audience === "sales"
-        ? ["SALES", "ADMIN", "MANAGER"]
-        : ["ADMIN", "ACCOUNTING"]
-      ).includes(current.role) &&
-      !current.isPreview &&
-      current.originalRole !== "PREVIEW"
+      !!getAccessToken() &&
+      canAccessFinance(current, audience)
     );
   };
 }

@@ -231,8 +231,13 @@ function installmentArrears(
     days: 0,
   };
 }
+export type StatementReportData = Pick<PaymentTrackingDetail, "source"> & {
+  item: Pick<PaymentTrackingDetail["item"], "key" | "identity" | "customerName" | "unitName" | "unallocatedCredit">;
+  portfolio: Pick<PaymentTrackingDetail["portfolio"], "installments">;
+};
+
 export function buildStatementReport(
-  data: PaymentTrackingDetail,
+  data: StatementReportData,
   period: string,
   tr: boolean,
   ownedOnly = false,

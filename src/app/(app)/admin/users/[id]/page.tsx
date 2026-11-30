@@ -26,6 +26,7 @@ type UserRow = {
   managerId?: string | null;
   entryAgencyId?: string | null;
   salesModeEnabled?: boolean;
+  financeReportsEnabled?: boolean;
   entryAgency?: { id: string; name: string } | null;
   isActive: boolean;
   avatarUrl?: string | null;
@@ -158,6 +159,7 @@ export default function AdminUserDetailPage() {
   const [managerId, setManagerId] = useState("");
   const [entryAgencyId, setEntryAgencyId] = useState("");
   const [salesModeEnabled, setSalesModeEnabled] = useState(false);
+  const [financeReportsEnabled, setFinanceReportsEnabled] = useState(false);
   const [isActive, setIsActive] = useState(true);
 
   const isAdmin = me?.role === "ADMIN";
@@ -198,6 +200,7 @@ export default function AdminUserDetailPage() {
       setEntryAgencyId(nextUser.entryAgencyId || "");
       setIsActive(nextUser.isActive);
       setSalesModeEnabled(nextUser.salesModeEnabled === true);
+      setFinanceReportsEnabled(nextUser.financeReportsEnabled === true);
 
       const managerList = allRows.filter(
         (u) => (u.role === "MANAGER" || u.role === "ADMIN") && u.isActive,
@@ -229,6 +232,7 @@ export default function AdminUserDetailPage() {
           isActive,
           entryAgencyId: role === "AGENCY_ENTRY" ? entryAgencyId : null,
           ...(role === "CALLCENTER" ? { salesModeEnabled } : {}),
+          ...(role === "MANAGER" ? { financeReportsEnabled } : {}),
         }),
       });
 
@@ -479,6 +483,17 @@ export default function AdminUserDetailPage() {
             </label>
           )}
 
+          {role === "MANAGER" && (
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={financeReportsEnabled}
+                onChange={(event) => setFinanceReportsEnabled(event.target.checked)}
+                disabled={!isAdmin}
+              />
+              <span>{locale === "tr" ? "Finans raporlarına erişim ver" : "Grant finance report access"}</span>
+            </label>
+          )}
           {role === "AGENCY_ENTRY" && <AgencyEntryAssignment value={entryAgencyId} onChange={setEntryAgencyId} initialName={user?.entryAgency?.name} disabled={!isAdmin} />}
 
           <label style={{ display: "grid", gap: 6 }}>
