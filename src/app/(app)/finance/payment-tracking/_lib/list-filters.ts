@@ -81,7 +81,7 @@ export const defaults = {
   deferral: "all",
   page: 1,
   pageSize: 25,
-  sortBy: "overdueDays",
+  sortBy: "trackingOverdueDays",
   sortDir: "desc" as "asc" | "desc",
 };
 export type Filters = typeof defaults;

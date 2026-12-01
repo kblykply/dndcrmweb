@@ -33,6 +33,11 @@ test("payment pages start with all currencies and respect a chosen currency", ()
   assert.equal(readFilters(new URLSearchParams("balanceMin=100")).currency, "");
 });
 
+test("payment pages sort by follow-up aging and still accept source aging links", () => {
+  assert.equal(query(readFilters(new URLSearchParams())).get("sortBy"), "trackingOverdueDays");
+  assert.equal(readFilters(new URLSearchParams("sortBy=overdueDays")).sortBy, "overdueDays");
+});
+
 test("every payment type survives normalized query, exact cache key and returnTo round trips", () => {
   const keys = new Set();
   for (const paymentKind of paymentKinds) {

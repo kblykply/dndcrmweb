@@ -977,6 +977,8 @@ export default function PaymentTrackingList({
                 <tbody>
                   {data.rows.map((row) => {
                     const blocked = salesMode && !customerActionsAllowed(row);
+                    const trackingOverdue = row.trackingStatus === "overdue";
+                    const isDeferred = row.trackingStatus === "deferred";
                     const href = `${salesMode ? `${basePath}/${encodeURIComponent(row.key)}` : trackingHref(row.key)}?returnTo=${encodeURIComponent(query(filters).toString())}`;
                     return (
                     <tr
@@ -984,7 +986,7 @@ export default function PaymentTrackingList({
                       data-closure-blocked={blocked || undefined}
                       onClick={blocked ? () => setClosureNotice({ item: row, href }) : undefined}
                       className={
-                        blocked ? s.closureRow : row.overdueAmount != null && row.overdueAmount > 0
+                        blocked ? s.closureRow : trackingOverdue
                           ? s.overdueRow
                           : undefined
                       }
@@ -1029,7 +1031,7 @@ export default function PaymentTrackingList({
                         )}
                       </td>
                       <td
-                        className={`${s.numeric} ${row.overdueAmount ? s.red : ""}`}
+                        className={`${s.numeric} ${trackingOverdue && row.overdueAmount ? s.red : ""}`}
                       >
                         {money(row.overdueAmount, tr)}
                         {row.overdueDays > 0 && (
@@ -1047,19 +1049,19 @@ export default function PaymentTrackingList({
 
                       <td
                         className={
-                          row.trackingStatus === "deferred"
+                          isDeferred
                             ? s.amber
                             : undefined
                         }
                       >
                         {dateLabel(row.effectiveDueDate, tr)}
-                        {row.tracking?.trackingDate && (
+                        {isDeferred && (
                           <small>{t("Ertelenmiş", "Deferred")}</small>
                         )}
                       </td>
                       <td>
                         <span
-                          className={`${s.badge} ${row.trackingStatus === "overdue" ? s.badgeDanger : row.trackingStatus === "deferred" ? s.badgeAmber : row.trackingStatus === "paid" ? s.badgeGreen : ""}`}
+                          className={`${s.badge} ${trackingOverdue ? s.badgeDanger : isDeferred ? s.badgeAmber : row.trackingStatus === "paid" ? s.badgeGreen : ""}`}
                         >
                           {row.fullyPaid
                             ? t("Tamamen ödendi", "Fully paid")
