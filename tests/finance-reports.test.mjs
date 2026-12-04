@@ -285,6 +285,7 @@ test("PDF output embeds Turkish fonts and paginates long ledgers", async () => {
 test("sales ledger exports preserve isolated cases and separate currency balances", () => {
   const data = {
     source,
+    selectedInvoiceOk: "all",
     currencyMode: "all",
     currencyBreakdown: [
       {
@@ -310,6 +311,7 @@ test("sales ledger exports preserve isolated cases and separate currency balance
   assert.equal(report.sheets[0].rows.length, 2);
   assert.equal(report.sheets[1].rows.length, 1);
   assert(report.metadata.some((row) => row.includes("Yalnız kendi carilerim")));
+  assert(report.metadata.some((row) => row.includes("DND / GÜL")));
   const managed = buildSalesLedgerReport(data, true, "Geciken", "Satışçı: BOB");
   assert.equal(managed.title, "Müşteri Carileri");
   assert(managed.metadata.some((row) => row.includes("Satışçı: BOB")));

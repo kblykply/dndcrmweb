@@ -7,6 +7,7 @@ import type { PaymentTrackingDetail } from "../payment-tracking/_lib/types";
 import { currencyName, dateLabel } from "../payment-tracking/_lib/utils";
 import { paymentProjectGroupLabel } from "../payment-tracking/_lib/project-groups";
 import { paymentKindLabel } from "../payment-tracking/_lib/payment-kinds";
+import { invoiceOkLabel } from "../payment-tracking/_lib/invoice-ok";
 import type { FinanceReport, ReportColumn, ReportSheet } from "./model";
 
 type Source = InstallmentTableData["source"];
@@ -367,6 +368,9 @@ export function buildSalesLedgerReport(
   supervisorPortfolio?: string,
 ): FinanceReport {
   const t = label(tr);
+  const invoiceScope = data.selectedInvoiceOk === "all"
+    ? "DND / GÜL"
+    : invoiceOkLabel(data.selectedInvoiceOk, tr);
   const balances =
     data.currencyMode === "all"
       ? data.currencyBreakdown
@@ -384,7 +388,7 @@ export function buildSalesLedgerReport(
     metadata: metadata(
       data.source,
       tr,
-      `${supervisorPortfolio || t("Yalnız kendi carilerim", "My own accounts only")} · Fatura OK: DND · ${t("Yetki kodu boş", "Blank authorization code")} · ${scope} · ${paymentKindLabel(data.selectedPaymentKind, tr)}`,
+      `${supervisorPortfolio || t("Yalnız kendi carilerim", "My own accounts only")} · Fatura OK: ${invoiceScope} · ${scope} · ${paymentKindLabel(data.selectedPaymentKind, tr)}`,
     ),
     pdf: {
       subtitle:

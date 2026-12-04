@@ -354,6 +354,7 @@ export default function PaymentTrackingDetail({
     );
   const item = data.item,
     tracking = item.tracking;
+  const viewOnly = data.viewOnly === true;
   const customerActionsBlocked = !customerActionsAllowed(item);
   const assignmentDisabled = !!saving || loading || conflict;
   const disabled = assignmentDisabled || !item.canTrack || customerActionsBlocked;
@@ -449,6 +450,7 @@ export default function PaymentTrackingDetail({
             <span className={s.badge}>
               {paymentProjectGroupLabel(item.projectGroup, tr)}
             </span>
+            {viewOnly && <span className={s.badge}>{t("GÜL · Salt okunur", "GÜL · Read only")}</span>}
           </div>
           <details className={s.inlineDetails}>
             <summary>{t("Müşteri bilgileri", "Customer information")}</summary>{" "}
@@ -456,14 +458,14 @@ export default function PaymentTrackingDetail({
               {item.identity.customerCode} · {item.identity.unitCode}
             </p>
             <dl className={s.sourceTags}>
-              <div>
+              {!viewOnly && <><div>
                 <dt>{t("E-posta", "Email")}{data.contact.emailSource === "crm" ? " · CRM" : ""}</dt>
                 <dd>{data.contact.email || "—"}</dd>
               </div>
               <div>
                 <dt>{t("Telefon", "Phone")}{data.contact.phoneSource === "crm" ? " · CRM" : ""}</dt>
                 <dd>{data.contact.phone || "—"}</dd>
-              </div>
+              </div></>}
               <div>
                 <dt>{t("Yetki Kodu", "Authorization code")}</dt>
                 <dd>{authorizationLabel(item.authorization, tr)}</dd>
@@ -486,7 +488,7 @@ export default function PaymentTrackingDetail({
           </details>
         </div>
         <div className={s.actions}>
-          {salesMode && (
+          {salesMode && !viewOnly && (
             <SalesFollowupAssignment
               data={data}
               tr={tr}
@@ -511,14 +513,14 @@ export default function PaymentTrackingDetail({
               });
             }}
           />
-          <StatementExport
+          {!viewOnly && <StatementExport
             salesMode={salesMode}
             caseKey={caseKey}
             dates={data.portfolio.installments.map((row) => row.dueDate)}
             currency={data.item.identity.currency}
             tr={tr}
             disabled={loading || !!saving || customerActionsBlocked}
-          />
+          />}
           <button
             className={s.button}
             disabled={loading || !!saving}
@@ -527,7 +529,7 @@ export default function PaymentTrackingDetail({
             <RefreshCw size={15} className={loading ? s.spin : undefined} />
             {t("Yenile", "Refresh")}
           </button>
-          <button
+          {!viewOnly && <><button
             className={s.button}
             disabled={loading || !!saving || customerActionsBlocked}
             onClick={() => setCompose("email")}
@@ -542,7 +544,7 @@ export default function PaymentTrackingDetail({
           >
             <MessageCircle size={17} />
             {t("WhatsApp ödeme hatırlatması", "WhatsApp payment reminder")}
-          </button>
+          </button></>}
         </div>
       </header>
       {backgroundError || data.source.freshness?.status === "stale" ? (
@@ -791,7 +793,7 @@ export default function PaymentTrackingDetail({
           />
         </details>
       )}
-      <div className={s.detailGrid}>
+      <div className={viewOnly ? s.stack : s.detailGrid}>
         <div className={s.stack}>
           <section className={s.panel}>
             <div className={s.panelHead}>
@@ -844,7 +846,7 @@ export default function PaymentTrackingDetail({
               </p>
             </details>
           </section>
-          <details className={s.disclosure}>
+          {!viewOnly && <details className={s.disclosure}>
             <summary>{t("Mesajlar ve geçmiş", "Messages and history")} · {visibleHistory.length}</summary>{" "}
             <section className={s.panel}>
               <div className={s.panelHead}>
@@ -914,9 +916,9 @@ export default function PaymentTrackingDetail({
                 </p>
               )}
             </section>
-          </details>
+          </details>}
         </div>
-        <aside
+        {!viewOnly && <aside
           className={s.stack}
           aria-label={t("Takip işlemleri", "Follow-up actions")}
         >
@@ -1215,12 +1217,12 @@ export default function PaymentTrackingDetail({
               </form>
             </section>
           </details>
-        </aside>
+        </aside>}
       </div>
 
-      <LogoDocuments key={`${apiBase}:${caseKey}`} caseKey={caseKey} salesMode={salesMode} tr={tr} />
+      {!viewOnly && <LogoDocuments key={`${apiBase}:${caseKey}`} caseKey={caseKey} salesMode={salesMode} tr={tr} />}
 
-      {compose && !customerActionsBlocked && (
+      {compose && !viewOnly && !customerActionsBlocked && (
         <ComposeDialog
           channel={compose}
           data={data}

@@ -76,13 +76,19 @@ import {
   type Filters,
 } from "../_lib/list-filters";
 
-import { hasInvoiceOkContract } from "../_lib/invoice-ok";
+import { hasInvoiceOkContract, invoiceOkCategory } from "../_lib/invoice-ok";
 import {
   ALL_CURRENCIES,
   currencyToken,
   hasCurrencyContract,
   selectedCurrencyToken,
 } from "../_lib/list-currencies";
+
+const SALES_METADATA_FILTERS = {
+  invoiceOk: "all",
+  authorizationState: "all",
+  authorizationCode: "",
+} as const;
 
 export default function PaymentTrackingList({
   salesMode = false,
@@ -128,12 +134,7 @@ export default function PaymentTrackingList({
       ++request.current.id;
       request.current.controller?.abort();
       const next = readFilters(new URLSearchParams(window.location.search));
-      if (salesMode)
-        Object.assign(next, {
-          invoiceOk: "value:DND",
-          authorizationState: "blank",
-          authorizationCode: "",
-        });
+      if (salesMode) Object.assign(next, SALES_METADATA_FILTERS);
       applied.current = next;
       setRequestVersion((value) => value + 1);
       setFilters(next);
@@ -355,13 +356,7 @@ export default function PaymentTrackingList({
   function apply(next: Filters) {
     const normalized = {
       ...normalizeFilters(next),
-      ...(salesMode
-        ? {
-            invoiceOk: "value:DND",
-            authorizationState: "blank",
-            authorizationCode: "",
-          }
-        : {}),
+      ...(salesMode ? SALES_METADATA_FILTERS : {}),
       currency: next.currency || (data ? selectedCurrencyToken(data) : ""),
     };
     setDraft(normalized);
@@ -598,9 +593,7 @@ export default function PaymentTrackingList({
                 const values = {
                   ...filters,
                   ...(scope === "current" ? {} : { scope }),
-                  invoiceOk: "value:DND",
-                  authorizationState: "blank",
-                  authorizationCode: "",
+                  ...SALES_METADATA_FILTERS,
                 };
                 const result = (await authedFetch(
                   `${apiBase}/export?${query(values)}`,
@@ -610,7 +603,7 @@ export default function PaymentTrackingList({
                   !allowed() ||
                   result.rows.length !== result.total ||
                   !hasCurrencyContract(result, filters.currency) ||
-                  !hasInvoiceOkContract(result, result.rows, "value:DND")
+                  !hasInvoiceOkContract(result, result.rows, values.invoiceOk)
                 )
                   throw new Error(
                     t(
@@ -976,7 +969,8 @@ export default function PaymentTrackingList({
                 </thead>
                 <tbody>
                   {data.rows.map((row) => {
-                    const blocked = salesMode && !customerActionsAllowed(row);
+                    const gulAccount = salesMode && invoiceOkCategory(row.invoiceOk) === "value:GÜL";
+                    const blocked = salesMode && !gulAccount && !customerActionsAllowed(row);
                     const trackingOverdue = row.trackingStatus === "overdue";
                     const isDeferred = row.trackingStatus === "deferred";
                     const href = `${salesMode ? `${basePath}/${encodeURIComponent(row.key)}` : trackingHref(row.key)}?returnTo=${encodeURIComponent(query(filters).toString())}`;
@@ -1007,6 +1001,7 @@ export default function PaymentTrackingList({
                           {paymentProjectGroupLabel(row.projectGroup, tr)} ·{" "}
                           {row.unitName || row.identity.unitCode || "—"} ·{" "}
                           {currencyName(row.identity.currency, tr)}
+                          {gulAccount && " · GÜL"}
                         </small>
                         {row.tracking?.priority === "high" && (
                           <small className={s.amber}>
@@ -1088,7 +1083,7 @@ export default function PaymentTrackingList({
                           <SalesFollowupCell
                             row={row}
                             tr={tr}
-                            canAssign={data.canAssignFollowup === true}
+                            canAssign={data.canAssignFollowup === true && !gulAccount}
                             assignees={data.followupAssignees || []}
                             disabled={loading}
                             onAssigned={async (updated) => {

@@ -245,6 +245,7 @@ export interface PaymentContact {
   status: "matched" | "missing" | "ambiguous" | "unavailable";
 }
 export interface PaymentTrackingDetail {
+  viewOnly?: boolean;
   followupAssignees?: PaymentAssignee[];
   canAssignFollowup?: boolean;
   source: Omit<PaymentSourceSnapshot, "cases">;
