@@ -55,6 +55,7 @@ import PaymentKindMenu from "./PaymentKindMenu";
 import SalesFollowupAssignment from "../../../my-customer-accounts/SalesFollowupAssignment";
 import { paymentKinds, paymentKindLabel } from "../_lib/payment-kinds";
 import { paymentProjectGroupLabel } from "../_lib/project-groups";
+import { invoiceOkCategory } from "../_lib/invoice-ok";
 import s from "../payment-tracking.module.css";
 
 function requirePortfolio(data: DetailData, tr: boolean) {
@@ -450,7 +451,9 @@ export default function PaymentTrackingDetail({
             <span className={s.badge}>
               {paymentProjectGroupLabel(item.projectGroup, tr)}
             </span>
-            {viewOnly && <span className={s.badge}>{t("GÜL · Salt okunur", "GÜL · Read only")}</span>}
+            {salesMode && invoiceOkCategory(item.invoiceOk) === "value:GÜL" && (
+              <span className={s.badge}>{viewOnly ? t("GÜL · Salt okunur", "GÜL · Read only") : "GÜL"}</span>
+            )}
           </div>
           <details className={s.inlineDetails}>
             <summary>{t("Müşteri bilgileri", "Customer information")}</summary>{" "}
