@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { authedFetch } from "@/lib/authedFetch";
 import { getUser } from "@/lib/auth";
+import { RENTAL_PACKAGES, rentalPackageLabel, type RentalPackage } from "../rental-package";
+import { CustomerContactSources, type CustomerContactSource } from "@/app/_ui/CustomerContactSources";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import {
   isLandProject,
@@ -19,7 +21,6 @@ type PaymentStatus = "UNPAID" | "PAID";
 type CustomerComplaintStatus = "UNDONE" | "DONE";
 type ElectricityProvider = "UNKNOWN" | "TIPTEK" | "DND";
 type WaterAccessStatus = "UNKNOWN" | "ON" | "OFF";
-type RentalPackage = "FULL_FURNISHED" | "NOT_INTERESTED" | "CUSTOM";
 type RentalStatus = "SHORT_TERM" | "LONG_TERM" | "DND_UNITS" | "NOT_INTERESTED";
 type LogSection =
   | "UNIT_INFORMATION"
@@ -38,6 +39,7 @@ type CustomerComplaintRow = {
 };
 
 type UnitCustomer = {
+  contactSources?: CustomerContactSource[];
   id: string;
   fullName: string;
   companyName?: string | null;
@@ -104,11 +106,6 @@ const PAYMENT_STATUSES: PaymentStatus[] = ["UNPAID", "PAID"];
 const COMPLAINT_STATUSES: CustomerComplaintStatus[] = ["UNDONE", "DONE"];
 const ELECTRICITY_PROVIDERS: ElectricityProvider[] = ["UNKNOWN", "TIPTEK", "DND"];
 const WATER_ACCESS_STATUSES: WaterAccessStatus[] = ["UNKNOWN", "ON", "OFF"];
-const RENTAL_PACKAGES: RentalPackage[] = [
-  "FULL_FURNISHED",
-  "NOT_INTERESTED",
-  "CUSTOM",
-];
 const RENTAL_STATUSES: RentalStatus[] = [
   "SHORT_TERM",
   "LONG_TERM",
@@ -158,12 +155,6 @@ function waterLabel(status: string | undefined, locale: string) {
   if (status === "ON") return locale === "tr" ? "Açık" : "On";
   if (status === "OFF") return locale === "tr" ? "Kapalı" : "Off";
   return locale === "tr" ? "Seçilmedi" : "Not selected";
-}
-
-function rentalPackageLabel(status: string | undefined, locale: string) {
-  if (status === "FULL_FURNISHED") return locale === "tr" ? "Full furnished" : "Full furnished";
-  if (status === "CUSTOM") return locale === "tr" ? "Özel mobilya" : "Custom furniture";
-  return locale === "tr" ? "İlgilenmiyor" : "Not interested";
 }
 
 function rentalStatusLabel(status: string | undefined, locale: string) {
@@ -334,7 +325,7 @@ function FieldSelect({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  options: readonly string[];
   labelFor: (value: string) => string;
   disabled?: boolean;
 }) {
@@ -1924,6 +1915,7 @@ export default function UnitDetailPage() {
                     <strong>{unit.customer.nationality || "-"}</strong>
                   </div>
                 </div>
+                <CustomerContactSources rows={unit.customer.contactSources} locale={locale} />
               </section>
 
               <section className="unit-detail-panel">

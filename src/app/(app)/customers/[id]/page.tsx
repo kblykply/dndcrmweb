@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { authedFetch } from "@/lib/authedFetch";
 import { canBeCustomerOwner } from "@/lib/customer-owner";
 import { getUser } from "@/lib/auth";
+import { CustomerContactSources, type CustomerContactSource } from "@/app/_ui/CustomerContactSources";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import { COUNTRIES, NATIONALITY_BY_COUNTRY } from "@/lib/locationData";
 import {
@@ -43,6 +44,7 @@ type Gender = "MALE" | "FEMALE" | "OTHER";
 type CustomerDocumentType = "ID" | "PASSPORT" | "OTHER";
 
 type CustomerDetail = {
+  contactSources?: CustomerContactSource[];
   id: string;
   fullName: string;
   companyName?: string | null;
@@ -1183,6 +1185,7 @@ export default function CustomerDetailPage() {
             {customer.notesSummary}
           </div>
         ) : null}
+        {canSeeContactDetails && <CustomerContactSources rows={customer.contactSources} locale={locale} />}
       </div>
 
       <div className="card" style={{ display: "grid", gap: 12 }}>

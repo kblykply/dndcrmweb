@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { authedFetch } from "@/lib/authedFetch";
 import { getUser } from "@/lib/auth";
+import { rentalPackageLabel } from "./rental-package";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import {
   PROJECTS,
@@ -159,11 +160,7 @@ function reportUtilityLabel(field: string, value: string, locale: string) {
     return locale === "tr" ? "Seçilmedi" : "Not selected";
   }
 
-  if (field === "rentalPackage") {
-    if (value === "FULL_FURNISHED") return "Full furnished";
-    if (value === "CUSTOM") return locale === "tr" ? "Özel mobilya" : "Custom furniture";
-    return locale === "tr" ? "İlgilenmiyor" : "Not interested";
-  }
+  if (field === "rentalPackage") return rentalPackageLabel(value, locale);
 
   return value;
 }

@@ -18,6 +18,7 @@ import {
 import { useLanguage } from "@/app/_ui/LanguageProvider";
 import { authedFetch } from "@/lib/authedFetch";
 import { getUser } from "@/lib/auth";
+import { RENTAL_PACKAGES, rentalPackageLabel, type RentalPackage } from "../rental-package";
 import {
   PROJECTS,
   isLandProject,
@@ -32,7 +33,6 @@ type UnitCompanyStatus = "UNKNOWN" | "DND" | "OTHER";
 type PaymentStatus = "UNPAID" | "PAID";
 type ElectricityProvider = "UNKNOWN" | "TIPTEK" | "DND";
 type WaterAccessStatus = "UNKNOWN" | "ON" | "OFF";
-type RentalPackage = "FULL_FURNISHED" | "NOT_INTERESTED" | "CUSTOM";
 type RentalStatus = "SHORT_TERM" | "LONG_TERM" | "DND_UNITS" | "NOT_INTERESTED";
 
 type UnitCustomer = {
@@ -87,11 +87,6 @@ const DELIVERY_STATUSES: UnitDeliveryStatus[] = [
 const COMPANY_STATUSES: UnitCompanyStatus[] = ["DND", "OTHER", "UNKNOWN"];
 const ELECTRICITY_PROVIDERS: ElectricityProvider[] = ["TIPTEK", "DND", "UNKNOWN"];
 const WATER_STATUSES: WaterAccessStatus[] = ["ON", "OFF", "UNKNOWN"];
-const RENTAL_PACKAGES: RentalPackage[] = [
-  "FULL_FURNISHED",
-  "CUSTOM",
-  "NOT_INTERESTED",
-];
 const RENTAL_STATUSES: RentalStatus[] = [
   "SHORT_TERM",
   "LONG_TERM",
@@ -149,12 +144,6 @@ function waterLabel(status: string | undefined, locale: string) {
   if (status === "ON") return locale === "tr" ? "Açık" : "On";
   if (status === "OFF") return locale === "tr" ? "Kapalı" : "Off";
   return locale === "tr" ? "Seçilmedi" : "Not selected";
-}
-
-function rentalPackageLabel(status: string | undefined, locale: string) {
-  if (status === "FULL_FURNISHED") return "Full furnished";
-  if (status === "CUSTOM") return locale === "tr" ? "Özel mobilya" : "Custom furniture";
-  return locale === "tr" ? "İlgilenmiyor" : "Not interested";
 }
 
 function rentalStatusLabel(status: string | undefined, locale: string) {
@@ -294,11 +283,9 @@ export default function UnitsDashboardPage() {
     const notReady = countItems(items, (item) => item.deliveryStatus === "NOT_READY");
     const dndCompany = countItems(items, (item) => item.companyStatus === "DND");
     const otherCompany = countItems(items, (item) => item.companyStatus === "OTHER");
-    const fullFurnished = countItems(
-      items,
-      (item) => item.rentalPackage === "FULL_FURNISHED",
-    );
+    const fullFurnished = countItems(items, (item) => item.rentalPackage === "FULL_FURNISHED");
     const customFurniture = countItems(items, (item) => item.rentalPackage === "CUSTOM");
+    const whiteGoods = countItems(items, (item) => item.rentalPackage === "WHITE_GOODS_ONLY");
     const customFurnitureNotes = countItems(
       items,
       (item) => item.rentalPackage === "CUSTOM" && Boolean(item.customFurniture?.trim()),
@@ -410,6 +397,7 @@ export default function UnitsDashboardPage() {
           (item) => item.rentalPackage === "FULL_FURNISHED",
         ),
         customFurniture: countItems(projectItems, (item) => item.rentalPackage === "CUSTOM"),
+        whiteGoods: countItems(projectItems, (item) => item.rentalPackage === "WHITE_GOODS_ONLY"),
         undoneComplaints: countItems(projectItems, hasUndoneComplaint),
       };
     }).filter((row) => row.total > 0);
@@ -464,6 +452,7 @@ export default function UnitsDashboardPage() {
       otherCompany,
       fullFurnished,
       customFurniture,
+      whiteGoods,
       customFurnitureNotes,
       undoneComplaintUnits,
       totalComplaintRows: complaintRows.length,
@@ -955,7 +944,7 @@ export default function UnitsDashboardPage() {
         <DashboardCard
           title={locale === "tr" ? "Full furnished" : "Full furnished"}
           value={formatNumber(metrics.fullFurnished, locale)}
-          sub={`${formatNumber(metrics.customFurniture, locale)} ${locale === "tr" ? "özel mobilya" : "custom furniture"} · ${formatNumber(metrics.customFurnitureNotes, locale)} ${locale === "tr" ? "detaylı" : "with notes"}`}
+          sub={`${formatNumber(metrics.customFurniture, locale)} ${locale === "tr" ? "özel mobilya" : "custom furniture"} (${formatNumber(metrics.customFurnitureNotes, locale)} ${locale === "tr" ? "detaylı" : "with notes"}) · ${formatNumber(metrics.whiteGoods, locale)} ${locale === "tr" ? "sadece beyaz eşya" : "white goods only"}`}
           tone="good"
         />
         <DashboardCard
@@ -1049,11 +1038,7 @@ export default function UnitsDashboardPage() {
       <div className="units-dashboard-grid three">
         <ChartCard
           title={locale === "tr" ? "Mobilya paketi" : "Furniture package"}
-          subtitle={
-            locale === "tr"
-              ? "Full furnished, özel mobilya ve ilgilenmiyor"
-              : "Full furnished, custom furniture and not interested"
-          }
+          subtitle={locale === "tr" ? "Paketlere göre birim sayısı" : "Unit count by package"}
         >
           {hasChartValues(metrics.furnitureData) ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -1281,6 +1266,10 @@ export default function UnitsDashboardPage() {
                       <span className="muted">
                         {formatNumber(row.customFurniture, locale)}{" "}
                         {locale === "tr" ? "özel" : "custom"}
+                      </span>
+                      <span className="muted">
+                        {formatNumber(row.whiteGoods, locale)}{" "}
+                        {locale === "tr" ? "sadece beyaz eşya" : "white goods only"}
                       </span>
                     </td>
                     <td>
