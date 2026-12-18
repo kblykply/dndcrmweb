@@ -364,6 +364,14 @@ export const navigationGroups: readonly NavigationGroup[] = [
         ],
       },
       {
+        id: "portal-contract-reviews",
+        href: "/finance/contract-reviews",
+        label: "nav.portalContractReviews",
+        icon: "calendar",
+        roles: ["ADMIN", "ACCOUNTING"],
+        keywords: ["sözleşme onayı", "muhasebe onayı", "logo kaydı"],
+      },
+      {
         id: "collection-report",
         href: "/finance/collection-report",
         label: "nav.collectionReport",
