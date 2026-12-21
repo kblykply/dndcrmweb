@@ -41,8 +41,8 @@ function requiredField(kind: ExcelImportKind, field: Field) {
 }
 
 export async function downloadExcelImportTemplate(kind: ExcelImportKind, locale: ExcelImportLocale) {
-  const { Workbook } = await import("exceljs");
-  const book = new Workbook();
+  const { default: ExcelJS } = await import("exceljs/dist/exceljs.min.js");
+  const book = new ExcelJS.Workbook();
   const fields = fieldsFor(kind);
   const sheet = book.addWorksheet(sheetNames[kind][locale], { views: [{ state: "frozen", ySplit: 1 }] });
   sheet.columns = fields.map((field) => ({
@@ -107,8 +107,8 @@ export async function readExcelImportFile(file: File, kind: ExcelImportKind, loc
   if (!/\.xlsx$/i.test(file.name) || file.size > excelImportMaxMB * 1024 * 1024) {
     throw new Error(tr ? "En fazla 3 MB boyutunda bir .xlsx dosyası seçin." : "Choose an .xlsx file up to 3 MB.");
   }
-  const { Workbook } = await import("exceljs");
-  const book = new Workbook();
+  const { default: ExcelJS } = await import("exceljs/dist/exceljs.min.js");
+  const book = new ExcelJS.Workbook();
   try {
     await book.xlsx.load(await file.arrayBuffer());
   } catch {

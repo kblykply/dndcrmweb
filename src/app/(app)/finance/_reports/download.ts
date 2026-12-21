@@ -60,8 +60,8 @@ export async function downloadFinanceReport(
   };
   check();
   if (format === "xlsx") {
-    const { Workbook } = await import("exceljs");
-    const book = new Workbook();
+    const { default: ExcelJS } = await import("exceljs/dist/exceljs.min.js");
+    const book = new ExcelJS.Workbook();
     book.creator = "DND CRM";
     book.created = new Date();
     for (const part of report.sheets) {

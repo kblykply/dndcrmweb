@@ -188,7 +188,9 @@ test("Excel output is a real workbook with numeric money, percentages, blanks, f
     blobs.push(blob);
     return "blob:test";
   };
-  globalThis.setTimeout = () => 0;
+  // Skip URL cleanup only. The browser workbook writer needs its own timers.
+  globalThis.setTimeout = (fn, delay, ...args) =>
+    delay === 60_000 ? 0 : originalTimeout(fn, delay, ...args);
   try {
     await downloadFinanceReport(
       buildTableReport(fixture(), "detail", true),
