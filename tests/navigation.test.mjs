@@ -56,7 +56,7 @@ test('agency entry role has exactly one module and no inherited employee links',
 
 test("seven groups contain unique, translated links to existing modules", () => {
   assert.equal(navigationGroups.length, 7);
-  assert.equal(all.length, 38);
+  assert.equal(all.length, 39);
   assert.equal(new Set(all).size, all.length);
   assert.equal(
     new Set(items(navigationGroups).map((item) => item.href)).size,
@@ -85,6 +85,7 @@ test("grouping preserves the old role matrix, excluding the dead help link", () 
     MANAGER: all.filter(
       (id) =>
         !id.startsWith("construction-") && ![
+          "portal-contract-reviews",
           "users",
           "lead-cleanup",
           "digital-map",
@@ -97,6 +98,7 @@ test("grouping preserves the old role matrix, excluding the dead help link", () 
     PREVIEW: all.filter(
       (id) =>
         !id.startsWith("construction-") && ![
+          "portal-contract-reviews",
           "payment-tracking",
           "collection-report",
           "collection-table",
@@ -149,6 +151,7 @@ test("grouping preserves the old role matrix, excluding the dead help link", () 
       "iso-2026",
     ],
     ACCOUNTING: [
+      "portal-contract-reviews",
       ...all.filter(id => id.startsWith("construction-")),
       "payment-tracking",
       "collection-report",
