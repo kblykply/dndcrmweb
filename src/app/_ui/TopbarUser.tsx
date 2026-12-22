@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { AUTH_SESSION_CHANGED_EVENT, clearSession, getUser } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, getUser } from "@/lib/auth";
+import { logout } from "@/lib/logout";
 import { refreshAccessToken } from "@/lib/authedFetch";
 import { useLanguage } from "./LanguageProvider";
 
@@ -353,10 +354,7 @@ export default function TopbarUser({ restricted = false }: { restricted?: boolea
 
               <button
                 className="danger"
-                onClick={() => {
-                  clearSession();
-                  window.location.href = "/";
-                }}
+                onClick={logout}
               >
                 Çıkış Yap
               </button>

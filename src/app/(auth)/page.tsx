@@ -38,6 +38,8 @@ export default function LoginPage() {
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         setErr("E-posta veya şifre hatalı.");
+      } else if (error instanceof ApiError && error.status === 429) {
+        setErr("Çok fazla giriş denemesi yapıldı. Bir dakika sonra tekrar deneyin.");
       } else if (error instanceof ApiError && error.status === 0) {
         setErr("Sunucuya bağlanılamadı. Bağlantınızı kontrol edip tekrar deneyin.");
       } else if (error instanceof ApiError && error.status >= 500) {

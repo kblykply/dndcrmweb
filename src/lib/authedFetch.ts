@@ -3,13 +3,37 @@ import {
   authedHeaders,
   clearSession,
   getAuthSessionVersion,
+  getAccessToken,
   getRefreshToken,
   getUser,
   setAccessToken,
   updateSessionUser,
 } from "./auth";
 
+let pendingRefresh: {
+  version: number;
+  token: string | null;
+  promise: Promise<string>;
+} | undefined;
+
 export async function refreshAccessToken(workMode?: "CALLCENTER" | "SALES") {
+  // Explicit work-mode changes are separate requests, never cached.
+  if (workMode) return requestRefresh(workMode);
+  const version = getAuthSessionVersion();
+  const token = getRefreshToken();
+  if (pendingRefresh?.version === version && pendingRefresh.token === token) {
+    return pendingRefresh.promise;
+  }
+  const promise = requestRefresh();
+  pendingRefresh = { version, token, promise };
+  try {
+    return await promise;
+  } finally {
+    if (pendingRefresh?.promise === promise) pendingRefresh = undefined;
+  }
+}
+
+async function requestRefresh(workMode?: "CALLCENTER" | "SALES") {
   const sessionVersion = getAuthSessionVersion();
   const current = getUser();
   const selectedMode =
@@ -110,10 +134,18 @@ export async function authedFetch(
     });
   };
 
+  const version = getAuthSessionVersion();
+  const initialRefresh = getRefreshToken();
+  const initialAccess = getAccessToken();
+  const sameSession = () =>
+    version === getAuthSessionVersion() && initialRefresh === getRefreshToken();
   let res = await makeRequest();
 
   if (res.status === 401) {
-    const newAccessToken = await refreshAccessToken();
+    if (!sameSession()) throw new Error("Session changed");
+    const current = getAccessToken();
+    const newAccessToken = current && current !== initialAccess ? current : await refreshAccessToken();
+    if (!sameSession()) throw new Error("Session changed");
 
     res = await makeRequest({
       Authorization: `Bearer ${newAccessToken}`,
@@ -121,6 +153,7 @@ export async function authedFetch(
   }
 
   if (res.status === 401) {
+    if (!sameSession()) throw new Error("Session changed");
     clearSession();
 
     if (typeof window !== "undefined") {

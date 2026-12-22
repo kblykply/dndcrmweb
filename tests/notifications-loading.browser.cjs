@@ -37,7 +37,13 @@ async function scenario(browser, socketsAvailable) {
       window.clearInterval = (id) => { window.__notificationPolls.delete(id); clear(id); };
     });
     await context.routeWebSocket("**/*", (socket) => {
-      if (!new URL(socket.url()).pathname.startsWith("/socket.io") || !socketsAvailable) return socket.close();
+      const endpoint = new URL(socket.url());
+      // Let Next dev finish initializing over its local hot-reload connection.
+      if (endpoint.host === new URL(origin).host && ["/_next/hmr", "/_next/webpack-hmr"].includes(endpoint.pathname)) {
+        socket.connectToServer();
+        return;
+      }
+      if (!endpoint.pathname.startsWith("/socket.io") || !socketsAvailable) return socket.close();
       const connection = { socket, authenticated: false, joins: 0 };
       connections.push(connection);
       socket.onMessage((raw) => {
@@ -63,7 +69,9 @@ async function scenario(browser, socketsAvailable) {
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const path = url.pathname.replace(/^\/api(?=\/)/, "");
       let body;
-      if (request.method() === "GET" && path === "/notifications") {
+      if (request.method() === "GET" && path === "/auth/me") {
+        body = { id: "notification-test", name: "Synthetic Tester", role: "ADMIN" };
+      } else if (request.method() === "GET" && path === "/notifications") {
         calls.list++;
         body = [{ id: "http-fixture", title: `HTTP load ${calls.list}`, type: "TEST", isRead: true, createdAt: "2026-09-29T09:00:00Z" }];
       } else if (request.method() === "GET" && path === "/notifications/unread-count") {

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { io, Socket } from "socket.io-client";
 import { authedFetch } from "@/lib/authedFetch";
-import { getAccessToken } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, getAccessToken } from "@/lib/auth";
 
 function BellIcon({ size = 40 }: { size?: number }) {
   return (
@@ -155,6 +155,19 @@ export default function Notifications() {
     });
 
     socketRef.current = socket;
+    let lastToken = token;
+    const updateSocket = () => {
+      const current = getAccessToken();
+      if (current === lastToken) return;
+      lastToken = current || "";
+      socket.disconnect();
+      if (current) {
+        socket.auth = { token: current };
+        socket.connect();
+      }
+    };
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, updateSocket);
+    window.addEventListener("storage", updateSocket);
     // The mounted effect already loads HTTP data, even when sockets are down.
     // Keep this per socket setup so effect cleanup/replay cannot skip a reconnect.
     let hasConnected = false;
@@ -225,6 +238,8 @@ export default function Notifications() {
     });
 
     return () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, updateSocket);
+      window.removeEventListener("storage", updateSocket);
       socket.off("notification:new", handleNew);
       socket.off("notification:unread-count", handleUnreadCount);
       socket.off("notification:read", handleRead);

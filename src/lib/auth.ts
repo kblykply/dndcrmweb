@@ -62,15 +62,6 @@ export function clearSession() {
   sessionChanged();
 }
 
-// 🔥 NEW (better logout)
-export function logout() {
-  clearSession();
-
-  if (typeof window !== "undefined") {
-    window.location.href = "/login";
-  }
-}
-
 export function authedHeaders(): Record<string, string> {
   const token = getAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : {};

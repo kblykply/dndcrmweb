@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { clearSession, getUser } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
+import { logout } from "@/lib/logout";
 
 export default function Nav() {
   const [mounted, setMounted] = useState(false);
@@ -91,10 +92,7 @@ export default function Nav() {
         </div>
 
         <button
-          onClick={() => {
-            clearSession();
-            window.location.href = "/";
-          }}
+          onClick={logout}
           style={{
             height: 34,
             padding: "0 14px",
