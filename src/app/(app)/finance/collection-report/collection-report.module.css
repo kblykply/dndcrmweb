@@ -3,19 +3,17 @@
   --accent: #0f766e; --accent-soft: #e8f5f1;
   --warning: #805519; --warning-bg: #fff6e6; --amber: var(--warning); --amber-soft: var(--warning-bg);
   --error: #a03838; --error-bg: #fff0ef;
-  display: grid; gap: 18px; color: var(--ink); padding: 24px 28px 40px;
+  display: grid; gap: 18px; color: var(--ink); padding: 12px 28px 40px;
   max-width: 1600px; width: 100%; margin: 0 auto; min-width: 0;
 }
-.header, .actions, .pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.header { align-items: flex-start; gap: 18px; }
-.header h1 { font-size: 29px; margin: 0; letter-spacing: -.035em; line-height: 1.2; }
+.actions, .pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.toolbar > .button { min-width: 38px; white-space: nowrap; }
+.toolbarLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.toolbar svg { flex-shrink: 0; }
+.toolbar > .button[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .page h2 { font-size: 18px; margin: 0; }
 .page h3 { font-size: 14px; margin: 0; }
-.subtitle { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 7px 0 0; }
-.headerTools { display: grid; justify-items: end; gap: 7px; }
-.updated { color: var(--muted); font-size: 11px; display: flex; align-items: center; gap: 5px; margin: 0; }
-.updated > span { height: 6px; width: 6px; background: #d49732; border-radius: 50%; }
-.updated > span[data-fresh="true"] { background: var(--accent); }
 .actions { justify-content: flex-start; gap: 9px; }
 .page button, .page a, .page input, .page select { -webkit-tap-highlight-color: transparent; }
 .button {
@@ -53,7 +51,6 @@ button.kpi:hover:not(:disabled) { border-color: var(--accent); }
 .reportHelp dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 24px; margin: 15px 0 0; }
 .reportHelp dt { font-weight: 650; color: var(--ink); margin-bottom: 4px; }
 .reportHelp dd { margin: 0; line-height: 1.65; }
-.analysisGrid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: 18px; align-items: stretch; min-width: 0; }
 .muted { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 5px 0 0; }
 .insightText { font-size: 13px; line-height: 1.65; margin: 10px 0 12px; }
 .tableWrap { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
@@ -90,12 +87,9 @@ button.kpi:hover:not(:disabled) { border-color: var(--accent); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 :global(html[data-theme="dark"]) .page { --paper: #15262d; --ink: #e6edf0; --muted: #a4b6bf; --line: #30454e; --accent: #7ad9cb; --accent-soft: #193b3c; --warning: #ebc58a; --warning-bg: #30291d; --error: #efb3ae; --error-bg: #3a2224; }
 :global(html[data-theme="dark"]) .kpi[data-tone="future"] { background: #175951; border-color: #267d73; }
-@media (max-width: 1150px) { .analysisGrid { grid-template-columns: minmax(0, 1fr); } .kpi { padding: 16px; } .kpiValue { font-size: 27px; } }
+@media (max-width: 1150px) { .kpi { padding: 16px; } .kpiValue { font-size: 27px; } }
 @media (max-width: 700px) {
-  .page { padding: 18px 12px 30px; gap: 15px; }
-  .header h1 { font-size: 26px; }
-  .headerTools { justify-items: start; width: 100%; }
-  .headerTools .actions { gap: 8px; }
+  .page { padding: 12px 12px 30px; gap: 15px; }
   .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .kpi { padding: 15px 13px; min-height: 129px; }
   .kpi[data-tone="overdue"] { padding-top: 13px; }
@@ -115,5 +109,12 @@ button.kpi:hover:not(:disabled) { border-color: var(--accent); }
   .disclosure > summary > span { float: none; display: block; margin: 6px 0 0 16px; }
   .disclosureBody { padding: 0 12px 12px; }
   .skeletonCards { gap: 8px; }
+}
+@media (max-width: 420px) {
+  .toolbar { gap: 5px; }
+  .toolbar > .button { padding-inline: 7px; gap: 5px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .toolbarLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .skeletonCards span, .skeletonChart { animation: none; } .kpi { transition: none; } }

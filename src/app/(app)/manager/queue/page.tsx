@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { authedFetch } from "@/lib/authedFetch";
 import { useLanguage } from "@/app/_ui/LanguageProvider";
+import DeferralRequests from "./DeferralRequests";
 
 type SalesUser = { id: string; name: string; email: string; role: string };
 
@@ -179,6 +180,7 @@ export default function ManagerQueue() {
         </button>
       </div>
 
+      <DeferralRequests tr={locale === "tr"} />
       <div className="card" style={{ padding: 12 }}>
         <div
           style={{

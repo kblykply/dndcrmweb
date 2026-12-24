@@ -17,7 +17,15 @@ type Document = {
   number: string;
   date: string | null;
   receiptIds?: string[];
+  invoiceIds?: string[];
   cached: boolean;
+};
+type SalesInvoice = {
+  id: string;
+  number: string;
+  date: string | null;
+  currency: string | null;
+  amount: number | null;
 };
 type Catalogue = {
   workerOnline: boolean;
@@ -25,6 +33,7 @@ type Catalogue = {
   updatedAt: string | null;
   job: { status: string; error: string | null } | null;
   documents: Document[];
+  invoices?: SalesInvoice[] | null;
 };
 
 export default function LogoDocuments({
@@ -91,6 +100,7 @@ export default function LogoDocuments({
       const outdated =
         !next.updatedAt ||
         next.receiptLinksReady === false ||
+        next.invoices == null ||
         Date.now() - Date.parse(next.updatedAt) > 5 * 60_000;
       if (next.workerOnline && !pending() && (outdated || retry > 0)) {
         next = (await authedFetch(`${base}/refresh`, {
@@ -192,18 +202,39 @@ export default function LogoDocuments({
   }
 
   const receiptDocuments = new Map<string, Document[]>();
-  const invoices: Document[] = [];
+  const invoiceDocuments = new Map<string, Document[]>();
+  const legacyInvoices: Array<SalesInvoice & { files: Document[] }> = [];
   for (const document of catalogue?.documents ?? []) {
-    if (document.kind === "invoice") {
-      invoices.push(document);
-      continue;
-    }
-    for (const id of document.receiptIds ?? []) {
-      const files = receiptDocuments.get(id) ?? [];
+    const invoice = document.kind === "invoice";
+    const map = invoice ? invoiceDocuments : receiptDocuments;
+    const ids = invoice ? document.invoiceIds : document.receiptIds;
+    for (const id of ids ?? []) {
+      const files = map.get(id) ?? [];
       files.push(document);
-      receiptDocuments.set(id, files);
+      map.set(id, files);
+    }
+    if (invoice && catalogue?.invoices == null) {
+      const { id, number, date, fileName } = document;
+      legacyInvoices.push({
+        id,
+        number: number || fileName,
+        date,
+        currency: null,
+        amount: null,
+        files: [document],
+      });
     }
   }
+  const invoicesReady = Array.isArray(catalogue?.invoices);
+  const invoices =
+    catalogue?.invoices?.map((invoice) => ({
+      ...invoice,
+      files: invoiceDocuments.get(invoice.id) ?? [],
+    })) ?? legacyInvoices;
+  const invoiceCatalogueLoading =
+    !catalogueError &&
+    (!catalogue ||
+      (catalogue.workerOnline && catalogue.job?.status !== "SUCCEEDED"));
   const labels = receiptLabels(tr);
   function documentButton(document: Document, invoice = false) {
     const label = invoice
@@ -229,80 +260,154 @@ export default function LogoDocuments({
   }
 
   return (
-    <section
-      className="card"
-      aria-label={t("Tahsilatlar ve faturalar", "Receipts and invoices")}
-    >
-      <h2>
-        {t("Tahsilatlar", "Receipts")}
-        {report && ` · ${report.account.currency}`}
-      </h2>
-      {report && (
-        <p className="muted">
-          {t(
-            "Cari hesabın seçili dövizdeki hareketleri",
-            "Account movements in the selected currency",
-          )}
-          {" · "}
-          {report.rows.length} {t("kayıt", "records")}
-        </p>
-      )}
-      {!report && !receiptError && (
-        <p role="status">{t("Tahsilatlar yükleniyor…", "Loading receipts…")}</p>
-      )}
-      {(receiptError ||
-        catalogueError ||
-        (catalogue && !catalogue.workerOnline)) && (
-        <div className="status-line">
-          {receiptError && <p role="alert">{receiptError}</p>}
-          {(catalogueError || (catalogue && !catalogue.workerOnline)) && (
-            <p className="muted">
+    <div className="document-sections">
+      <section className="card" aria-labelledby="receipt-table-heading">
+        <h2>
+          <span id="receipt-table-heading">{t("Tahsilatlar", "Receipts")}</span>
+          {report && ` · ${report.account.currency}`}
+        </h2>
+        {report && (
+          <p className="muted">
+            {t(
+              "Cari hesabın seçili dövizdeki hareketleri",
+              "Account movements in the selected currency",
+            )}
+            {" · "}
+            {report.rows.length} {t("kayıt", "records")}
+          </p>
+        )}
+        {!report && !receiptError && (
+          <p role="status">
+            {t("Tahsilatlar yükleniyor…", "Loading receipts…")}
+          </p>
+        )}
+        {(receiptError ||
+          catalogueError ||
+          (catalogue && !catalogue.workerOnline)) && (
+          <div className="status-line">
+            {receiptError && <p role="alert">{receiptError}</p>}
+            {(catalogueError || (catalogue && !catalogue.workerOnline)) && (
+              <p className="muted">
+                {t(
+                  "Yeni belgelere şu anda ulaşılamıyor. Hazır belgeleri açabilirsiniz.",
+                  "New documents are currently unavailable. Ready documents can still be opened.",
+                )}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setReceiptError("");
+                setCatalogueError(false);
+                setRetry((value) => value + 1);
+              }}
+            >
+              {t("Tekrar dene", "Retry")}
+            </button>
+          </div>
+        )}
+        {openError && <p role="alert">{openError}</p>}
+        {link && (
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setLink("")}
+          >
+            {t("Hazır PDF’yi aç", "Open the ready PDF")}
+          </a>
+        )}
+        {report &&
+          (report.rows.length ? (
+            <div
+              className="table-scroll"
+              role="region"
+              aria-label={t("Tahsilat tablosu", "Receipts table")}
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("Tarih", "Date")}</th>
+                    <th scope="col">{t("İşlem", "Transaction")}</th>
+                    <th scope="col">{t("Fiş no", "Transaction no.")}</th>
+                    <th scope="col">{t("Açıklama", "Description")}</th>
+                    <th scope="col" className="amount">
+                      {t("Tutar", "Amount")}
+                    </th>
+                    <th scope="col" className="document-cell">
+                      PDF
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.rows.map((row) => (
+                    <tr key={row.id}>
+                      <td>{dateLabel(row.date, tr)}</td>
+                      <td>{labels[row.kind]}</td>
+                      <td>{row.ficheNo || "—"}</td>
+                      <td>{row.description || "—"}</td>
+                      <td className="amount">
+                        {money(row.amount, tr)} {row.currency}
+                      </td>
+                      <td className="document-cell">
+                        {receiptDocuments
+                          .get(row.id)
+                          ?.map((doc) => documentButton(doc))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>
               {t(
-                "Yeni belgelere şu anda ulaşılamıyor. Hazır belgeleri açabilirsiniz.",
-                "New documents are currently unavailable. Ready documents can still be opened.",
+                "Bu cari hesapta tahsilat kaydı yok.",
+                "This account has no receipt records.",
               )}
             </p>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setReceiptError("");
-              setCatalogueError(false);
-              setRetry((value) => value + 1);
-            }}
-          >
-            {t("Tekrar dene", "Retry")}
-          </button>
-        </div>
-      )}
-      {openError && <p role="alert">{openError}</p>}
-      {link && (
-        <a
-          href={link}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => setLink("")}
-        >
-          {t("Hazır PDF’yi aç", "Open the ready PDF")}
-        </a>
-      )}
-      {report &&
-        (report.rows.length ? (
+          ))}
+      </section>
+      <section className="card" aria-labelledby="invoice-table-heading">
+        <h2 id="invoice-table-heading">
+          {t("Satış Faturaları", "Sales Invoices")}
+        </h2>
+        {!invoicesReady &&
+          (invoiceCatalogueLoading ? (
+            <p role="status">
+              {t("Satış faturaları yükleniyor…", "Loading sales invoices…")}
+            </p>
+          ) : (
+            <p>
+              {t(
+                "Satış faturası listesi şu anda alınamadı.",
+                "The list of sales invoices is currently unavailable.",
+              )}
+            </p>
+          ))}
+        {invoicesReady && invoices.length === 0 && (
+          <p>
+            {t(
+              "Bu dosyada satış faturası kaydı yok.",
+              "There are no sales invoices for this case.",
+            )}
+          </p>
+        )}
+        {invoices.length > 0 && (
           <div
             className="table-scroll"
             role="region"
-            aria-label={t("Tahsilat tablosu", "Receipts table")}
+            aria-labelledby="invoice-table-heading"
             tabIndex={0}
           >
-            <table>
+            <table className="invoice-table">
               <thead>
                 <tr>
+                  <th scope="col">{t("Fatura no", "Invoice no.")}</th>
                   <th scope="col">{t("Tarih", "Date")}</th>
-                  <th scope="col">{t("İşlem", "Transaction")}</th>
-                  <th scope="col">{t("Fiş no", "Transaction no.")}</th>
-                  <th scope="col">{t("Açıklama", "Description")}</th>
                   <th scope="col" className="amount">
-                    {t("Tutar", "Amount")}
+                    {t("Fatura tutarı", "Invoice amount")}
                   </th>
                   <th scope="col" className="document-cell">
                     PDF
@@ -310,60 +415,39 @@ export default function LogoDocuments({
                 </tr>
               </thead>
               <tbody>
-                {report.rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>{dateLabel(row.date, tr)}</td>
-                    <td>{labels[row.kind]}</td>
-                    <td>{row.ficheNo || "—"}</td>
-                    <td>{row.description || "—"}</td>
+                {invoices.map((invoice) => (
+                  <tr key={invoice.id}>
+                    <td>{invoice.number || "—"}</td>
+                    <td>{dateLabel(invoice.date, tr)}</td>
                     <td className="amount">
-                      {money(row.amount, tr)} {row.currency}
+                      {money(invoice.amount, tr)} {invoice.currency}
                     </td>
                     <td className="document-cell">
-                      {receiptDocuments
-                        .get(row.id)
-                        ?.map((doc) => documentButton(doc))}
+                      {invoice.files.length > 0 ? (
+                        invoice.files.map((file) => documentButton(file, true))
+                      ) : (
+                        <span className="muted">{t("PDF yok", "No PDF")}</span>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : (
-          <p>
-            {t(
-              "Bu cari hesapta tahsilat kaydı yok.",
-              "This account has no receipt records.",
-            )}
-          </p>
-        ))}
-      {!!invoices.length && (
-        <div className="invoices">
-          <h3>{t("Faturalar", "Invoices")}</h3>
-          <ul>
-            {invoices.map((invoice) => (
-              <li key={invoice.id}>
-                <span>
-                  {invoice.number || invoice.fileName}
-                  {invoice.date && ` · ${dateLabel(invoice.date, tr)}`}
-                </span>
-                {documentButton(invoice, true)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        )}
+      </section>
       <style jsx>{`
+        .document-sections {
+          display: grid;
+          gap: 12px;
+          min-width: 0;
+        }
         .card {
           min-width: 0;
         }
         h2 {
           font-size: 18px;
           margin: 0;
-        }
-        h3 {
-          font-size: 15px;
-          margin: 0 0 4px;
         }
         p {
           margin: 8px 0;
@@ -378,6 +462,9 @@ export default function LogoDocuments({
           min-width: 620px;
           border-collapse: collapse;
           font-size: 13px;
+        }
+        .invoice-table {
+          min-width: 390px;
         }
         th,
         td {
@@ -421,29 +508,10 @@ export default function LogoDocuments({
           flex-wrap: wrap;
           gap: 8px;
         }
-        .invoices {
-          margin-top: 16px;
-        }
-        ul {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-        }
-        li {
-          padding: 8px 0;
-          border-bottom: 1px solid var(--stroke);
-          display: flex;
-          gap: 8px;
-          align-items: center;
-          justify-content: space-between;
-        }
-        li span {
-          overflow-wrap: anywhere;
-        }
         [role="alert"] {
           color: var(--danger);
         }
       `}</style>
-    </section>
+    </div>
   );
 }

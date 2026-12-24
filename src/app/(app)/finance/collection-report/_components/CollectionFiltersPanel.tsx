@@ -15,6 +15,8 @@ import s from "../filters.module.css";
 
 type DetailSelection = Pick<CollectionFilters, "detailScope" | "agingBucket" | "detailMonth">;
 interface Props {
+  id: string;
+  hidden: boolean;
   draft: CollectionFilters;
   applied: CollectionFilters;
   data: CollectionReportData | null;
@@ -85,7 +87,7 @@ function CaseFilters({ initial, loading, pending, tr, onShowDetails }: {
   </form>;
 }
 
-export default function CollectionFiltersPanel({ draft, applied, data, loading, tr, onDraft, onApply, onShowDetails, displayCurrency, onDisplayCurrency }: Props) {
+export default function CollectionFiltersPanel({ id, hidden, draft, applied, data, loading, tr, onDraft, onApply, onShowDetails, displayCurrency, onDisplayCurrency }: Props) {
   const t = (turkish: string, english: string) => tr ? turkish : english;
   const [expanded, setExpanded] = useState(false);
   const [caseExpanded, setCaseExpanded] = useState(false);
@@ -123,7 +125,8 @@ export default function CollectionFiltersPanel({ draft, applied, data, loading, 
   const detailKey = `${initialDetail.detailScope}:${initialDetail.agingBucket}:${initialDetail.detailMonth}`;
   const selectedDetailLabel = detailScopeLabels[applied.detailScope][tr ? 0 : 1];
 
-  return <section className={s.panel} aria-label={t("Rapor filtreleri", "Report filters")} data-testid="collection-filter-panel"><form noValidate onSubmit={(event) => { event.preventDefault(); setCustomMode(false); apply(draft); }}>
+  return <section id={id} hidden={hidden} className={s.panel} aria-label={t("Rapor filtreleri", "Report filters")} data-testid="collection-filter-panel">
+    <form noValidate onSubmit={(event) => { event.preventDefault(); setCustomMode(false); apply(draft); }}>
     <div className={s.primary}>
       <label className={s.field}><span>{t("Para birimi", "Currency")}</span><select aria-label={t("Para birimi", "Currency")} value={draft.currency} onChange={(event) => patch({ currency: event.target.value })}>
         {!draft.currency && <option value="" disabled>{t("Yükleniyor…", "Loading…")}</option>}

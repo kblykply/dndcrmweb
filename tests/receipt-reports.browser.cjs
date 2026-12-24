@@ -37,6 +37,9 @@ const fixture = new Function(
       const api = role === "SALES" ? "/sales-ledger" : "/payment-tracking",
         errors = [],
         unexpected = [];
+      const documentsPath = `${api}/${fixture.key}/documents`;
+      const invoiceFileId = "a".repeat(64);
+      const mockPdf = "https://invoice-pdf.example.invalid/verification";
       let receiptRequests = 0,
         receiptPolls = 0;
       const item = {
@@ -140,6 +143,8 @@ const fixture = new Function(
         const req = route.request(),
           url = new URL(req.url());
         if (url.origin === origin) return route.continue();
+        if (url.href === mockPdf)
+          return route.fulfill({ body: "Synthetic invoice PDF" });
         const headers = {
           "access-control-allow-origin": origin,
           "access-control-allow-headers": "*",
@@ -159,6 +164,11 @@ const fixture = new Function(
             receiptPolls++ === 0
               ? { status: "RUNNING" }
               : { status: "READY", report: receipt };
+        } else if (
+          url.pathname === `${documentsPath}/${invoiceFileId}/open` &&
+          req.method() === "POST"
+        ) {
+          data = { status: "READY", url: mockPdf };
         } else if (req.method() !== "GET") {
           unexpected.push(req.method() + " " + url.pathname);
           return route.abort();
@@ -170,12 +180,38 @@ const fixture = new Function(
           url.pathname === api + "/" + fixture.key + "/statement"
         )
           data = detail;
-        else if (url.pathname === api + "/" + fixture.key + "/documents")
+        else if (url.pathname === documentsPath)
           data = {
             workerOnline: true,
             updatedAt: new Date().toISOString(),
             job: null,
-            documents: [],
+            invoices: [
+              {
+                id: "11",
+                number: "SF-11",
+                date: "2026-03-04",
+                currency: "GBP",
+                amount: 2000,
+              },
+              {
+                id: "12",
+                number: "SF-12",
+                date: "2026-04-01",
+                currency: "GBP",
+                amount: 1500,
+              },
+            ],
+            documents: [
+              {
+                id: invoiceFileId,
+                fileName: "sf-11.pdf",
+                kind: "invoice",
+                number: "SF-11",
+                date: "2026-03-04",
+                invoiceIds: ["11"],
+                cached: true,
+              },
+            ],
           };
         else {
           unexpected.push(req.method() + " " + url.pathname);
@@ -198,6 +234,28 @@ const fixture = new Function(
           "/" +
           fixture.key,
       );
+      const invoiceTable = page
+        .getByRole("table")
+        .filter({ has: page.getByRole("columnheader", { name: "Fatura no" }) });
+      const invoiceWithPdf = invoiceTable
+        .getByRole("row")
+        .filter({ hasText: "SF-11" });
+      const invoiceWithoutPdf = invoiceTable
+        .getByRole("row")
+        .filter({ hasText: "SF-12" });
+      await expect(invoiceWithoutPdf.getByText("PDF yok")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Tahsilat tablosu" })
+          .getByText("SF-11"),
+      ).toHaveCount(0);
+      const pdfTabEvent = page.waitForEvent("popup");
+      await invoiceWithPdf
+        .getByRole("button", { name: "Faturayı aç · SF-11" })
+        .click();
+      const pdfTab = await pdfTabEvent;
+      await pdfTab.waitForURL(mockPdf);
+      await pdfTab.close();
       const exportButton = page.getByRole("button", {
         name: "Rapor indir",
         exact: true,
@@ -291,6 +349,7 @@ const fixture = new Function(
           xlsx: "passed",
           realTransactionDates: "passed",
           renamedOptions: "passed",
+          salesInvoicesWithAndWithoutPdf: "passed",
           unexpectedWrites: 0,
         }),
       );

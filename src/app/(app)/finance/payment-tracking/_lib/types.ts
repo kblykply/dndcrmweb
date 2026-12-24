@@ -246,6 +246,13 @@ export interface PaymentContact {
 }
 export interface PaymentTrackingDetail {
   viewOnly?: boolean;
+  deferral?: {
+    mode: "direct" | "approval";
+    limitGBP: number;
+    amountGBP: number | null;
+    rateDate: string | null;
+    request: { status: "PENDING" | "APPROVED" | "REJECTED"; trackingDate: string } | null;
+  };
   followupAssignees?: PaymentAssignee[];
   canAssignFollowup?: boolean;
   source: Omit<PaymentSourceSnapshot, "cases">;

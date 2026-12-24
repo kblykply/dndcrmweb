@@ -193,6 +193,10 @@ export function hasReportContract(value: CollectionReportData, requested: Collec
       !Array.isArray(value.currencies) || !Array.isArray(value.byCurrency) ||
       !Array.isArray(value.projectGroups) || !Array.isArray(value.representatives) ||
       !paymentProjectGroups.every((group) => value.projectGroups.some((entry) => entry.value === group))) return false;
+  if (value.effectiveRepresentative !== undefined && (!requested.representative ||
+      typeof value.effectiveRepresentative !== "string" || !value.effectiveRepresentative.trim() ||
+      !value.representatives.some((entry) => entry.value === value.effectiveRepresentative))) return false;
+  const representative = value.effectiveRepresentative ?? requested.representative;
   if (requested.currency === ALL_CURRENCIES ? value.currencyMode !== "all" || value.selectedCurrency !== null :
       value.currencyMode !== "single" || (!!requested.currency && reportCurrencyToken(value) !== requested.currency)) return false;
   const available = value.currencies.map((entry) => entry.value);
@@ -237,8 +241,10 @@ export function hasReportContract(value: CollectionReportData, requested: Collec
     detail.rows.every((row) => typeof row.key === "string" && row.key.length > 0 &&
       expectedCurrencies.includes(row.currency) && isPaymentProjectGroup(row.projectGroup) &&
       (!requested.projectGroup || row.projectGroup === requested.projectGroup) &&
-      Array.isArray(row.representatives) &&
-      (!requested.representative || row.representatives.includes(requested.representative)) &&
+      Array.isArray(row.representatives) && row.representatives.every((name) => typeof name === "string") &&
+      (!representative || row.representatives.includes(representative)) &&
+      (row.representativeAssignment === undefined ||
+        (row.representativeAssignment === "crm" && row.representatives.length === 1 && !!row.representatives[0]?.trim())) &&
       (requested.representativeState !== "unassigned" || !row.representatives.some((name) => name.trim())) &&
       (requested.representativeState !== "multiple" || new Set(row.representatives.filter((name) => name.trim())).size > 1) &&
       typeof row.customerName === "string" && typeof row.unitName === "string" && validTotals(row.totals));

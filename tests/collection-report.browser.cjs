@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = new URL(process.env.FRONTEND_URL || 'http://127.0.0.1:3000').origin;
+const apiPathname = (url) => new URL(url).pathname.replace(/^\/(?:api|__local-report-api)(?=\/)/, '');
 const output = process.env.REPORT_OUTPUT || '/private/tmp/collection-report-browser.json';
 fs.mkdirSync(path.dirname(output), { recursive: true });
 const asOf = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Famagusta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -15,13 +16,15 @@ const shift = (value, offset) => {
 };
 const nextMonth = shift(currentMonth, 1);
 const monthName = (value) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}-01T12:00:00Z`));
-const projectChoices = [['LA_JOYA', 'La Joya'], ['LA_JOYA_PERLA', 'La Joya Perla'], ['LA_JOYA_PERLA_II', 'La Joya Perla II'], ['LAGOON_VERDE', 'Lagoon Verde'], ['GECITKALE_1_ETAP', 'Geçitkale 1. Etap'], ['UNKNOWN', 'Other / unmatched']];
+const projectChoices = [['LA_JOYA', 'La Joya'], ['LA_JOYA_PERLA', 'La Joya Perla'], ['LA_JOYA_PERLA_II', 'La Joya Perla II'], ['LAGOON_VERDE', 'Lagoon Verde'], ['GECITKALE_1_ETAP', 'Geçitkale 1. Etap'], ['NEOCITY', 'Neocity'], ['UNKNOWN', 'Other / unmatched']];
 const cases = [];
 function addCase(currency, installments, metadata = {}) {
   const index = cases.length + 1;
   cases.push({ key: index.toString(16).padStart(64, '0'), customerCode: `TEST-C${index}`, customerName: `Synthetic Customer ${index}`, unitCode: `TEST-U${index}`, unitName: `Synthetic Unit ${index}`, currency, projectGroup: 'LA_JOYA', representatives: ['Rep Alpha'], invoiceOk: { status: 'matched', values: ['DND'], hasBlank: false }, coded: false, ...metadata, installments: installments.map(([month, amount, paid, kind = 'sale', day = '15']) => ({ dueDate: month === null ? null : `${month}-${day}`, amount, paid, kind, outstanding: amount === null || paid === null ? null : Math.max(amount - paid, 0) })) });
 }
-addCase('GBP', [[shift(currentMonth, -14), 250, 250], [shift(currentMonth, -1), 1000, 500], [currentMonth, 400, 100, 'sale', '01'], [currentMonth, 120, 20, 'sale', asOf.slice(-2)], [nextMonth, 1000, 250, 'sale', '05'], [nextMonth, 500, 0, 'sale', '20'], [shift(currentMonth, 2), 2000, 0], [null, 90, 10], [nextMonth, 200, 20, 'vat']]);
+const firstOfMonth = asOf.endsWith('-01');
+addCase('GBP', [[shift(currentMonth, -14), 250, 250], [shift(currentMonth, -1), 1000, 500], [firstOfMonth ? shift(currentMonth, -1) : currentMonth, 400, 100, 'sale', firstOfMonth ? '28' : '01'], [currentMonth, 120, 20, 'sale', asOf.slice(-2)], [nextMonth, 1000, 250, 'sale', '05'], [nextMonth, 500, 0, 'sale', '20'], [shift(currentMonth, 2), 2000, 0], [null, 90, 10], [nextMonth, 200, 20, 'vat']]);
+cases[0].representativeAssignment = 'crm';
 addCase('GBP', [[nextMonth, 400, 400]], { projectGroup: 'LA_JOYA_PERLA', representatives: ['Rep Beta'], coded: true });
 for (let index = 0; index < 26; index++) addCase('GBP', [[nextMonth, 100, 0]], index === 0 ? { representatives: ['Rep Alpha', 'Rep Beta'] } : index === 1 ? { representatives: [] } : {});
 addCase('EUR', [[shift(currentMonth, -2), 200, 40], [nextMonth, 800, 200]], { projectGroup: 'LA_JOYA_PERLA', representatives: ['Rep Beta'] });
@@ -132,13 +135,14 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, serviceWorkers: 'block', acceptDownloads: true });
   const requests = [], unexpected = [], errors = [];
+  const user = { id: 'fixture-admin', name: 'Synthetic Admin', role: 'ADMIN' };
   let failed = false, forbidden = false, invalid = false, old = false, auditInvalid = false, invalidAging = false, invalidDetail = false, held = null;
   try {
-    await context.addInitScript(() => {
+    await context.addInitScript((user) => {
       localStorage.setItem('accessToken', 'isolated-collection-report-token');
-      localStorage.setItem('user', JSON.stringify({ id: 'fixture-admin', name: 'Synthetic Admin', role: 'ADMIN' }));
+      localStorage.setItem('user', JSON.stringify(user));
       localStorage.setItem('crm-locale', 'en'); localStorage.setItem('crm-theme', 'light');
-    });
+    }, user);
     await context.routeWebSocket('**/*', (socket) => socket.close());
     await context.route('**/*', async (route) => {
       const request = route.request(), url = new URL(request.url()), method = request.method();
@@ -147,7 +151,8 @@ async function main() {
       if (url.origin === origin && (url.pathname.startsWith('/_next/') || url.pathname.startsWith('/__nextjs') || (!api && !url.pathname.startsWith('/api/')) || request.headers().rsc === '1')) return route.continue();
       const headers = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization,content-type' };
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
-      const apiPath = url.pathname.replace(/^\/api(?=\/)/, '');
+      const apiPath = apiPathname(request.url());
+      if (apiPath === '/auth/me' && method === 'GET') return route.fulfill({ status: 200, headers, json: user });
       if (apiPath === '/payment-collection-report' && method === 'GET') {
         requests.push(Object.fromEntries(url.searchParams));
         if (held) { const pending = held; held = null; pending.started(); await pending.promise; }
@@ -168,25 +173,43 @@ async function main() {
     const page = await context.newPage(); page.setDefaultTimeout(15000); page.setDefaultNavigationTimeout(60000);
     page.on('pageerror', (error) => errors.push(error.message));
     const main = page.locator('#crm-main-content');
-    const overview = main.getByTestId('collection-overview'), charts = main.getByTestId('collection-charts'), risk = main.getByTestId('collection-risk'), breakdowns = main.getByTestId('collection-breakdowns');
+    const overview = main.getByTestId('collection-overview'), charts = main.getByTestId('collection-charts'), breakdowns = main.getByTestId('collection-breakdowns');
     const filters = main.getByTestId('collection-filter-panel'), details = main.locator('[data-report-cases]'), history = main.locator('[data-report-history]');
+    const toolbar = main.getByTestId('collection-toolbar');
+    const filterToggle = toolbar.getByRole('button', { name: /^(Filters|Filtreler)$/ });
     const monthly = charts.getByRole('table', { name: 'Monthly due details', exact: true, includeHidden: true });
     const kpi = (key) => overview.locator(`[data-kpi="${key}"]`);
     async function after(action) {
-      const response = page.waitForResponse((response) => /^(?:\/api)?\/payment-collection-report$/.test(new URL(response.url()).pathname));
+      const response = page.waitForResponse((response) => apiPathname(response.url()) === '/payment-collection-report');
       await Promise.all([action(), response]);
       await page.waitForFunction(() => {
         const button = document.querySelector('#crm-main-content button[aria-label="Refresh"],#crm-main-content button[aria-label="Yenile"]');
         return button && !button.disabled;
       });
     }
+    async function openFilters(open = true) {
+      if (await filterToggle.getAttribute('aria-expanded') !== String(open)) await filterToggle.click();
+    }
+    async function assertToolbarRow() {
+      const { rows, fits } = await toolbar.evaluate((element) => ({
+        rows: new Set(Array.from(element.children, (button) => Math.round(button.getBoundingClientRect().top))).size,
+        fits: element.scrollWidth <= element.clientWidth + 1,
+      }));
+      assert.equal(rows, 1, 'The report actions use one line');
+      assert(fits, 'The report actions fit within the toolbar');
+    }
     async function advanced(open = true) {
+      await openFilters();
       const button = filters.getByRole('button', { name: /^(More filters|Diğer filtreler)/ });
       if (await button.getAttribute('aria-expanded') !== String(open)) await button.click();
     }
     async function disclosure(locator, open = true) { if (await locator.evaluate((element) => element.open) !== open) await locator.locator(':scope > summary').click(); }
-    async function selectFilter(label, value) { await filters.getByLabel(label, { exact: true }).selectOption(value); }
+    async function selectFilter(label, value) {
+      await openFilters();
+      await filters.getByLabel(label, { exact: true }).selectOption(value);
+    }
     async function caseFilters(open = true) {
+      await openFilters();
       const button = filters.getByRole('button', { name: /^(Case list|Dosya listesi)/ });
       if (await button.getAttribute('aria-expanded') !== String(open)) await button.click();
     }
@@ -210,6 +233,7 @@ async function main() {
     }
     async function apply() { await after(() => filters.getByRole('button', { name: 'Apply', exact: true }).click()); }
     async function allInvoice() {
+      await openFilters();
       await after(() => filters.getByRole('button', { name: /Invoice OK: .* remove filter/ }).click());
       assert.equal(requests.at(-1).invoiceOk, 'all');
     }
@@ -220,16 +244,25 @@ async function main() {
     }
     const initialUrl = `${origin}/finance/collection-report`;
     const allUrl = `${initialUrl}?invoiceOk=all&currency=GBP&authorizationState=blank`;
-    await page.goto(initialUrl); await overview.waitFor(); await charts.waitFor(); await risk.waitFor(); await breakdowns.waitFor();
+    await page.goto(initialUrl); await overview.waitFor(); await charts.waitFor(); await breakdowns.waitFor();
+    assert.equal(await main.getByRole('heading', { name: 'Receivables aging', exact: true }).count(), 0);
+    assert.equal(await breakdowns.getAttribute('data-breakdown-metric'), 'overdue');
     assert.deepEqual([requests[0].months, requests[0].paymentKind, requests[0].authorizationState, requests[0].invoiceOk, requests[0].detailScope], ['6', 'sale', 'blank', 'value:DND', 'month']);
     await assertAmounts('3,550.00', '5,550.00');
     assert((await kpi('current').innerText()).includes('100.00'));
+    assert.equal(await filterToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await filters.getByLabel('Currency', { exact: true }).isVisible(), false);
+    await assertToolbarRow();
+    const beforeFilters = requests.length;
+    await openFilters();
     assert.equal(await filters.getByRole('button', { name: /^More filters/ }).getAttribute('aria-expanded'), 'false');
     assert.equal(await filters.getByLabel('Currency', { exact: true }).isVisible(), true);
     assert.equal(await filters.getByLabel('Project', { exact: true }).isVisible(), true);
     assert.equal(await filters.getByLabel('Sales representative', { exact: true }).isVisible(), true);
     assert.equal(await filters.getByLabel('Report period', { exact: true }).isVisible(), true);
     assert.equal(await filters.getByRole('button', { name: /^Case list/ }).getAttribute('aria-expanded'), 'false');
+    await openFilters(false);
+    assert.equal(requests.length, beforeFilters);
     for (const locator of [charts.getByTestId('collection-monthly-table'), main.getByTestId('collection-report-help'), history, details]) assert.equal(await locator.evaluate((element) => element.open), false);
     assert.equal(await main.getByRole('link', { name: 'Payment Tracking', exact: true }).getAttribute('href'), '/finance/payment-tracking');
     assert.equal(await overview.locator('[data-kpi]').count(), 3);
@@ -237,10 +270,10 @@ async function main() {
     assert.equal(await charts.getByLabel('Chart period', { exact: true }).count(), 0, 'Report period is the sole date control');
     const layout = await main.evaluate((element) => {
       const bounds = (selector) => element.querySelector(selector).getBoundingClientRect();
-      return { viewportWidth: innerWidth, filterHeight: Math.round(bounds('[data-testid="collection-filter-panel"]').height), chartTop: Math.round(bounds('[data-testid="collection-charts"]').top), overviewHeight: Math.round(bounds('[data-testid="collection-overview"]').height) };
+      return { viewportWidth: innerWidth, toolbarHeight: Math.round(bounds('[data-testid="collection-toolbar"]').height), chartTop: Math.round(bounds('[data-testid="collection-charts"]').top), overviewHeight: Math.round(bounds('[data-testid="collection-overview"]').height) };
     });
     fs.writeFileSync(path.join(path.dirname(output), 'initial-layout.json'), JSON.stringify(layout, null, 2));
-    assert(layout.filterHeight < 280, 'Collapsed filters stay compact on desktop');
+    assert(layout.toolbarHeight < 64, 'The toolbar stays compact on desktop');
     assert(layout.chartTop < 875, 'Charts appear sooner than the previous desktop layout');
     await page.screenshot({ path: path.join(path.dirname(output), 'initial-desktop-en.png'), animations: 'disabled' });
     const beforeHelp = requests.length;
@@ -250,9 +283,6 @@ async function main() {
     assert.equal(requests.length, beforeHelp, 'Report guidance is local and optional');
     await allInvoice(); await assertAmounts();
     assert.equal(await charts.getAttribute('data-chart-currency'), 'GBP');
-    assert.equal(await risk.getAttribute('data-risk-state'), 'ready');
-    assert.equal(await risk.locator('[data-aging-bucket]').count(), 4);
-    assert((await risk.locator('[data-aging-bucket="90_plus"]').innerText()).includes('Over 90 days'));
     assert.equal(await monthly.locator('tbody tr').count(), 6);
     assert.equal(await monthly.isVisible(), false, 'Monthly data table stays collapsed until requested');
 
@@ -277,7 +307,6 @@ async function main() {
     await breakdowns.getByLabel('Shown amount', { exact: true }).selectOption('period');
     assert.equal(requests.length, beforeViews);
     await assertStaticChart(charts.locator(`svg [data-month="${nextMonth}"]`).first(), 'Monthly chart bar');
-    await assertStaticChart(risk.locator('[data-aging-bucket="1_30"]'), 'Aging bucket');
     await assertStaticChart(breakdowns.locator('svg [data-group-key="LA_JOYA"]').first(), 'Project breakdown bar');
     await assertStaticChart(breakdowns.locator('svg [data-group-key="single:Rep Alpha"]').first(), 'Representative breakdown bar');
     assert.equal(await charts.locator('svg [role="button"]').count(), 0);
@@ -286,6 +315,9 @@ async function main() {
     // Top controls expose month, overdue, age, period and undated details explicitly.
     await showCases('overdue');
     assert.equal(requests.at(-1).detailScope, 'overdue');
+    const assignedCase = details.getByRole('row').filter({ hasText: 'Synthetic Customer 1' }).first();
+    assert((await assignedCase.innerText()).includes('CRM assignment'));
+    assert((await assignedCase.innerText()).includes('Oldest overdue by'));
     assert.equal(requests.at(-1).agingBucket, undefined); await assertAmounts();
     await after(() => kpi('overdue').click());
     assert.equal(requests.at(-1).detailScope, 'overdue');
@@ -343,6 +375,10 @@ async function main() {
     await selectFilter('Invoice OK', 'mixed'); await selectFilter('Sales representative', 'Rep Alpha');
     assert.equal(requests.length, beforeDraft); await assertAmounts();
     assert((await filters.getByRole('status').innerText()).includes('not applied yet'));
+    await openFilters(false);
+    await openFilters();
+    assert.equal(await filters.getByLabel('Sales representative', { exact: true }).inputValue(), 'Rep Alpha');
+    assert.equal(requests.length, beforeDraft);
     await showCases('overdue', '1_30');
     assert.equal(requests.at(-1).invoiceOk, 'all'); assert.equal(requests.at(-1).representative, undefined);
     assert.equal(requests.at(-1).agingBucket, '1_30');
@@ -373,7 +409,7 @@ async function main() {
     assert.equal(await monthly.locator('tbody tr').count(), 12);
     await selectFilter('Report period', 'past12'); await apply();
     assert.equal(requests.at(-1).startMonth, shift(currentMonth, -12));
-    assert((await charts.locator('[data-period-total]').innerText()).includes('500.00'));
+    assert((await charts.locator('[data-period-total]').innerText()).includes(firstOfMonth ? '800.00' : '500.00'));
     assert.equal(await monthly.locator('tbody tr').count(), 12);
     assert.equal(await monthly.locator('tbody tr').first().getAttribute('data-chart-month'), shift(currentMonth, -12));
     await selectFilter('Report period', 'custom'); await filters.getByLabel('Period start', { exact: true }).fill(shift(currentMonth, -14)); await selectFilter('Period length', '6'); await apply();
@@ -392,12 +428,12 @@ async function main() {
     for (const [currency, next] of [['GBP', '3,850.00'], ['EUR', '600.00'], ['TL', '300.00'], ['USD', '40.00']]) {
       await currencyTabs.getByRole('button', { name: currency, exact: true }).click();
       await page.waitForFunction((currency) => document.querySelector('[data-testid="collection-charts"]')?.getAttribute('data-chart-currency') === currency, currency);
-      assert.equal(await breakdowns.getAttribute('data-breakdown-currency'), currency); assert.equal(await risk.getAttribute('data-risk-currency'), currency);
+      assert.equal(await breakdowns.getAttribute('data-breakdown-currency'), currency);
       assert((await kpi('next').innerText()).includes(next));
     }
     assert.equal(requests.length, beforeCurrency); assert(!(await overview.innerText()).includes('4,790.00'));
     await currencyTabs.getByRole('button', { name: 'Unspecified currency', exact: true }).click();
-    assert((await kpi('next').innerText()).includes('—')); assert.equal(await risk.getAttribute('data-risk-state'), 'partial'); assert.equal(await risk.locator('[data-aging-bucket]').count(), 0);
+    assert((await kpi('next').innerText()).includes('—'));
     assert.equal(await charts.locator('[data-chart="monthly"]').getAttribute('data-chart-state'), 'partial');
     await currencyTabs.getByRole('button', { name: 'EUR', exact: true }).click();
     await showCases('month', nextMonth);
@@ -409,7 +445,8 @@ async function main() {
     assert.equal(await details.locator('tbody tr').count(), 2); assert((await monthly.locator('tbody tr').first().innerText()).includes('600.00'));
     await selectFilter('Project', 'LA_JOYA_PERLA'); await selectFilter('Sales representative', 'Rep Beta'); await apply();
     assert.equal(requests.at(-1).projectGroup, 'LA_JOYA_PERLA'); assert.equal(requests.at(-1).representative, 'Rep Beta');
-    await page.reload(); await overview.waitFor(); await charts.waitFor(); await risk.waitFor();
+    await page.reload(); await overview.waitFor(); await charts.waitFor(); await breakdowns.waitFor();
+    assert.equal(await filterToggle.getAttribute('aria-expanded'), 'false');
     assert.equal(new URL(page.url()).searchParams.get('currency'), 'EUR'); assert.equal(new URL(page.url()).searchParams.get('projectGroup'), 'LA_JOYA_PERLA');
     assert.equal(await details.evaluate((element) => element.open), false);
 
@@ -420,7 +457,7 @@ async function main() {
     fs.writeFileSync(path.join(path.dirname(output), 'confirmed-scope.csv'), csv);
     await after(() => page.goto(`${allUrl}&paymentKind=vat`)); await overview.waitFor(); assert((await kpi('next').innerText()).includes('180.00'));
     await after(() => page.goto(`${allUrl}&projectGroup=UNKNOWN`)); await charts.waitFor(); assert.equal(await charts.locator('[data-chart="monthly"]').getAttribute('data-chart-state'), 'empty');
-    await after(() => page.goto(allUrl)); await overview.waitFor(); await charts.waitFor(); await risk.waitFor();
+    await after(() => page.goto(allUrl)); await overview.waitFor(); await charts.waitFor(); await breakdowns.waitFor();
 
     // Pending and failed reads never relabel last confirmed amounts; stale-scope responses cannot replace them.
     let release, started; const promise = new Promise((resolve) => { release = resolve; }); const begins = new Promise((resolve) => { started = resolve; }); held = { promise, started };
@@ -434,28 +471,27 @@ async function main() {
     for (const failureKind of ['currency', 'aging', 'detail']) {
       invalid = failureKind === 'currency'; invalidAging = failureKind === 'aging'; invalidDetail = failureKind === 'detail';
       await after(() => main.getByRole('button', { name: 'Refresh', exact: true }).click()); await main.getByRole('alert').waitFor();
-      assert.equal(await charts.getAttribute('data-chart-currency'), 'GBP'); await assertAmounts(); assert(!(await risk.innerText()).includes('1,000,800'));
+      assert.equal(await charts.getAttribute('data-chart-currency'), 'GBP'); await assertAmounts();
       invalid = invalidAging = invalidDetail = false; await after(() => main.getByRole('button', { name: 'Retry', exact: true }).click());
     }
     auditInvalid = true; await after(() => main.getByRole('button', { name: 'Refresh', exact: true }).click()); await main.getByRole('alert').waitFor();
-    assert.equal(await overview.count(), 0); assert.equal(await charts.count(), 0); assert.equal(await risk.count(), 0); auditInvalid = false;
+    assert.equal(await overview.count(), 0); assert.equal(await charts.count(), 0); auditInvalid = false;
     await after(() => main.getByRole('button', { name: 'Retry', exact: true }).click());
     old = true; await after(() => main.getByRole('button', { name: 'Refresh', exact: true }).click()); await main.getByRole('alert').waitFor(); old = false;
     await after(() => main.getByRole('button', { name: 'Retry', exact: true }).click());
     forbidden = true; await after(() => main.getByRole('button', { name: 'Refresh', exact: true }).click()); await main.getByRole('alert').waitFor();
     assert.equal(await overview.count(), 0); assert.equal(await charts.count(), 0); forbidden = false;
-    await after(() => main.getByRole('button', { name: 'Retry', exact: true }).click()); await charts.waitFor(); await risk.waitFor(); await breakdowns.waitFor();
+    await after(() => main.getByRole('button', { name: 'Retry', exact: true }).click()); await charts.waitFor(); await breakdowns.waitFor();
 
     // Synthetic visual evidence: calm dashboard, collapsed tables, keyboard, dark and mobile layouts.
-    await advanced(false); await caseFilters(false); await disclosure(details, false); await disclosure(charts.getByTestId('collection-monthly-table'), false);
-    const beforeLocale = requests.length; await page.getByLabel('Language', { exact: true }).selectOption('tr'); await main.getByRole('heading', { name: 'Tahsilat Raporu', exact: true }).waitFor(); assert.equal(requests.length, beforeLocale);
+    await advanced(false); await caseFilters(false); await openFilters(false); await disclosure(details, false); await disclosure(charts.getByTestId('collection-monthly-table'), false);
+    const beforeLocale = requests.length; await page.getByLabel('Language', { exact: true }).selectOption('tr'); await main.getByRole('heading', { name: 'Tahsilat Raporu', exact: true }).waitFor({ state: 'attached' }); assert.equal(requests.length, beforeLocale);
     await main.evaluate((element) => element.scrollTo(0, 0)); await page.mouse.move(5, 5);
     const bar = charts.locator(`svg [data-month="${nextMonth}"]`).first(); const barBounds = await bar.boundingBox();
     assert(barBounds && barBounds.width > 5 && barBounds.height > 20);
     await page.screenshot({ path: path.join(path.dirname(output), 'clarity-desktop-tr.png'), animations: 'disabled' });
     await main.screenshot({ path: path.join(path.dirname(output), 'clarity-main-tr.png'), animations: 'disabled' });
     await charts.screenshot({ path: path.join(path.dirname(output), 'clarity-monthly-tr.png'), animations: 'disabled' });
-    await risk.screenshot({ path: path.join(path.dirname(output), 'clarity-aging-tr.png'), animations: 'disabled' });
     await breakdowns.screenshot({ path: path.join(path.dirname(output), 'clarity-breakdowns-tr.png'), animations: 'disabled' });
     await charts.getByLabel('Grafik görünümü', { exact: true }).selectOption('cumulative'); await charts.screenshot({ path: path.join(path.dirname(output), 'clarity-cumulative-tr.png'), animations: 'disabled' });
     await charts.getByLabel('Grafik görünümü', { exact: true }).selectOption('performance'); await charts.screenshot({ path: path.join(path.dirname(output), 'clarity-settlement-tr.png'), animations: 'disabled' });
@@ -463,16 +499,16 @@ async function main() {
     await page.screenshot({ path: path.join(path.dirname(output), 'clarity-desktop-dark-tr.png'), animations: 'disabled' });
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await charts.getByLabel('Grafik görünümü', { exact: true }).selectOption('remaining');
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(250);
+    await assertToolbarRow();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await main.evaluate((element) => element.scrollTo(0, 0)); await page.screenshot({ path: path.join(path.dirname(output), 'clarity-mobile-tr.png'), animations: 'disabled' });
     await charts.screenshot({ path: path.join(path.dirname(output), 'clarity-monthly-mobile-tr.png'), animations: 'disabled' });
-    await risk.screenshot({ path: path.join(path.dirname(output), 'clarity-aging-mobile-tr.png'), animations: 'disabled' });
     await breakdowns.screenshot({ path: path.join(path.dirname(output), 'clarity-breakdowns-mobile-tr.png'), animations: 'disabled' });
     await advanced(); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await filters.screenshot({ path: path.join(path.dirname(output), 'clarity-filters-mobile-tr.png'), animations: 'disabled' });
     const beforeDenied = requests.length;
     await page.evaluate(() => { localStorage.setItem('user', JSON.stringify({ id: 'preview', role: 'PREVIEW' })); window.dispatchEvent(new Event('storage')); });
-    await page.waitForTimeout(300); assert.equal(await overview.count(), 0); assert.equal(await charts.count(), 0); assert.equal(await risk.count(), 0); assert.equal(requests.length, beforeDenied);
+    await page.waitForTimeout(300); assert.equal(await overview.count(), 0); assert.equal(await charts.count(), 0); assert.equal(requests.length, beforeDenied);
     assert.deepEqual(unexpected, []); assert.deepEqual(errors, []);
     const result = { status: 'PASS', initialDesktopLayout: layout, threeSummaryCards: 'PASS', singlePeriodAuthority: 'PASS', consolidatedMonthlyDetails: 'PASS', optionalReportHelp: 'PASS', allRequestsMocked: true, mockedRequests: requests.length, mockedWrites: 0, dndBlankDefaultsAndReset: 'PASS', invoiceOkMixedAndAllScope: 'PASS', futureAndOverdueBalanced: 'PASS', cumulativeAndSettlement: 'PASS', collapsedAccessibleTables: 'PASS', chartsDoNotFilter: 'PASS', staticGroupTables: 'PASS', topMonthAgePeriodUndatedFilters: 'PASS', explicitDetailActions: 'PASS', sameAggregateAcrossDetailPages: 'PASS', disjointGroups: 'PASS', draftIsolationAndPeriodPresets: 'PASS', detailEnterDraftIsolation: 'PASS', topCurrencyWithoutFetch: 'PASS', displayedCurrencyDetailScope: 'PASS', topDetailKeepsAllCurrencies: 'PASS', historicalAndPaidCases: 'PASS', csvConfirmedScope: 'PASS', invalidAgingAndDetailRejected: 'PASS', retainedConfirmedAmountsOnFailure: 'PASS', sourceAndAccessGuards: 'PASS', mobileAndDark: 'PASS' };
     fs.writeFileSync(output, JSON.stringify(result, null, 2)); console.log(JSON.stringify(result));

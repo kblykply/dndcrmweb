@@ -8,6 +8,7 @@ import { useLanguage } from "@/app/_ui/LanguageProvider";
 import { projectLabel } from "@/lib/projects";
 import styles from "./tracking.module.css";
 import DeliveryLanguagePlan from "./DeliveryLanguagePlan";
+import type { DeliverySettings } from './DeliveryLanguagePlan';
 
 type Status = "SENT" | "QUEUED" | "SENDING" | "FAILED" | "UNCERTAIN" | "MISSING_EMAIL" | "SKIPPED";
 type Recipient = {
@@ -50,6 +51,24 @@ export default function BulkEmailPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<Group>("all");
+  const [deliverySettings, setDeliverySettings] = useState<DeliverySettings | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let busy = false;
+    async function loadSettings() {
+      if (busy) return;
+      busy = true;
+      try {
+        const settings: DeliverySettings = await authedFetch('/bulk-email/delivery-settings');
+        if (active) setDeliverySettings(settings);
+      } catch { if (active) setDeliverySettings(null); }
+      finally { busy = false; }
+    }
+    void loadSettings();
+    const timer = setInterval(() => { if (!document.hidden) void loadSettings(); }, 10000);
+    return () => { active = false; clearInterval(timer); };
+  }, [refresh]);
 
   useEffect(() => {
     let active = true;
@@ -122,9 +141,9 @@ export default function BulkEmailPage() {
     SKIPPED: tr ? "Gönderilmedi" : "Skipped",
   })[status];
   const languageText = (language?: string | null) => ({ tr: tr ? "Türkçe" : "Turkish", en: tr ? "İngilizce" : "English", ru: tr ? "Rusça" : "Russian", fa: tr ? "Farsça" : "Persian" })[language as "tr" | "en" | "ru" | "fa"] || "—";
-  const dateText = (date?: string | null) => date ? new Date(date).toLocaleString(tr ? "tr-TR" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }) : "—";
+  const dateText = (date?: string | null) => date ? new Date(date).toLocaleString(tr ? "tr-TR" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Famagusta" }) : "—";
   const phase = detail?.pausedAt ? (tr ? "Gönderim duraklatıldı" : "Delivery paused")
-    : detail?.status === "SENDING" ? (tr ? "Gönderim devam ediyor" : "Delivery in progress")
+    : detail?.status === "SENDING" ? (!deliverySettings?.queueEnabled ? (tr ? 'Gönderim başlatılmayı bekliyor' : 'Delivery awaiting start') : (tr ? "Gönderim devam ediyor" : "Delivery in progress"))
     : counts.failed ? (tr ? "Tamamlandı · Kontrol gerekli" : "Finished · Needs review")
     : (tr ? "Gönderim tamamlandı" : "Delivery complete");
   const cards = [
@@ -169,7 +188,7 @@ export default function BulkEmailPage() {
           <footer className={styles.summaryFooter}><span>{tr ? "Gönderildi: mail sunucusu kabul etti." : "Sent: accepted by the mail server."}</span><span>{tr ? "Otomatik güncellenir" : "Updates automatically"}{updated ? ` · ${updated.toLocaleTimeString(tr ? "tr-TR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}</span></footer>
         </section>
 
-        {detail.project === "LA_JOYA_PERLA" && <DeliveryLanguagePlan key={detail.id} campaignId={detail.id} recipients={detail.recipients} paused={Boolean(detail.pausedAt)} tr={tr} />}
+        {detail.project === "LA_JOYA_PERLA" && <DeliveryLanguagePlan key={detail.id} campaignId={detail.id} recipients={detail.recipients} paused={Boolean(detail.pausedAt)} settings={deliverySettings} tr={tr} />}
 
         <section className={styles.list}>
           <div className={styles.listHeader}>

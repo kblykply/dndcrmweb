@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, RefreshCw, Info } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, RefreshCw, Info, SlidersHorizontal } from "lucide-react";
 import { authedFetch } from "@/lib/authedFetch";
 import { getUser } from "@/lib/auth";
 import { canAccessFinance } from "@/lib/finance-access";
@@ -35,8 +35,6 @@ function ChartsLoading() {
 }
 const CollectionCharts = dynamic(() => import("./CollectionCharts"), { ssr: false, loading: ChartsLoading });
 const CollectionBreakdowns = dynamic(() => import("./CollectionBreakdowns"), { ssr: false, loading: ChartsLoading });
-
-const CollectionRisk = dynamic(() => import("./CollectionRisk"), { ssr: false, loading: ChartsLoading });
 
 const monthFormatters = ["en-GB", "tr-TR"].map((locale) => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }));
 function monthLabel(month: string, tr: boolean) {
@@ -70,6 +68,8 @@ export default function CollectionReport() {
   const [error, setError] = useState("");
   const [backgroundError, setBackgroundError] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState("GBP");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   const [detailOpen, setDetailOpen] = useState(false);
   const [, tick] = useState(0);
   const detailRef = useRef<HTMLElement>(null);
@@ -126,6 +126,7 @@ export default function CollectionReport() {
         : "The report scope or source freshness could not be verified. Reload the report.");
       const normalized: CollectionFilters = {
         ...scope, currency: reportCurrencyToken(next), startMonth: next.startMonth,
+        representative: next.effectiveRepresentative ?? scope.representative,
         detailMonth: next.detail.month, detailScope: next.detail.scope, agingBucket: next.detail.agingBucket, page: next.detail.page, pageSize: next.detail.pageSize as CollectionFilters["pageSize"],
       };
       applied.current = normalized;
@@ -133,6 +134,7 @@ export default function CollectionReport() {
       setDraft((current) => ({
         ...current,
         currency: current.currency === scope.currency ? normalized.currency : current.currency,
+        representative: current.representative === scope.representative ? normalized.representative : current.representative,
         startMonth: current.startMonth === scope.startMonth ? normalized.startMonth : current.startMonth,
         detailMonth: current.detailMonth === scope.detailMonth ? normalized.detailMonth : current.detailMonth,
         page: normalized.page,
@@ -221,7 +223,7 @@ export default function CollectionReport() {
   const currencyTitle = shown?.currencyMode === "all" ? t("Tüm dövizler", "All currencies") : currencyName(shown?.selectedCurrency, tr);
   const confirmedScope = shown ? [paymentKindLabel(shown.selectedPaymentKind, tr), currencyTitle,
     shown.selectedProjectGroup ? paymentProjectGroupLabel(shown.selectedProjectGroup, tr) : "",
-    shown.selectedRepresentative,
+    shown.effectiveRepresentative ?? shown.selectedRepresentative,
     shown.selectedRepresentativeState === "multiple" ? t("Birden fazla temsilci", "Multiple representatives") :
       shown.selectedRepresentativeState === "unassigned" ? t("Temsilcisi belirtilmemiş", "Unassigned representative") : "",
     authorizationLabels[shown.selectedAuthorizationState]?.[tr ? 0 : 1],
@@ -276,19 +278,22 @@ export default function CollectionReport() {
   </main>;
 
   return <main className={s.page}>
-    <header className={s.header}>
-      <div><h1>{title}</h1><p className={s.subtitle}>{t("Vadeye göre kalan alacaklar", "Outstanding receivables by due date")}{shown && <> · {tr ? `${dateLabel(shown.source.asOf, tr)} itibarıyla` : `As of ${dateLabel(shown.source.asOf, tr)}`}</>}</p></div>
-      <div className={s.headerTools}>
-        <div className={s.actions}>
-          {canOpenCase && <Link className={s.button} href="/finance/payment-tracking"><ArrowLeft size={15} />{t("Ödeme Takip", "Payment Tracking")}</Link>}
-          <button type="button" className={s.button} onClick={exportReport} disabled={!shown || pendingScope || backgroundError || shown?.source.freshness?.status !== "fresh"}><Download size={15} />{t("Excel / CSV", "Excel / CSV")}</button>
-          <button type="button" className={s.button} onClick={refresh} disabled={loading} aria-label={t("Yenile", "Refresh")}><RefreshCw size={15} className={loading ? s.spin : ""} /></button>
-        </div>
-        {shown && <p className={s.updated}><span data-fresh={!backgroundError && shown.source.freshness?.status === "fresh"} />{t("Güncellendi", "Updated")}: <time dateTime={shown.source.generatedAt}>{dateLabel(shown.source.generatedAt, tr, true)}</time></p>}
-      </div>
+    <h1 className={s.srOnly}>{title}</h1>
+    <header className={s.toolbar} data-testid="collection-toolbar">
+      {canOpenCase && <Link className={s.button} href="/finance/payment-tracking" title={t("Ödeme Takip", "Payment Tracking")}>
+        <ArrowLeft size={15} aria-hidden="true" /><span className={s.toolbarLabel}>{t("Ödeme Takip", "Payment Tracking")}</span>
+      </Link>}
+      <button type="button" className={s.button} aria-expanded={filtersOpen} aria-controls={filterPanelId} onClick={() => setFiltersOpen((open) => !open)} title={t("Filtreler", "Filters")}>
+        <SlidersHorizontal size={15} aria-hidden="true" /><span className={s.toolbarLabel}>{t("Filtreler", "Filters")}</span>
+      </button>
+      <button type="button" className={s.button} onClick={exportReport} disabled={!shown || pendingScope || backgroundError || shown.source.freshness?.status !== "fresh"} title="Excel / CSV">
+        <Download size={15} aria-hidden="true" /><span className={s.toolbarLabel}>Excel / CSV</span>
+      </button>
+      <button type="button" className={s.button} onClick={refresh} disabled={loading} aria-label={t("Yenile", "Refresh")} title={t("Yenile", "Refresh")}>
+        <RefreshCw size={15} aria-hidden="true" className={loading ? s.spin : ""} />
+      </button>
     </header>
-    {shown?.source.importedAt && <p className={s.updated} role="status">{t("Tek seferlik Logo aktarımı", "One-time Logo import")}: {dateLabel(shown.source.importedAt, tr, true)}. {t("Logo değişiklikleri otomatik alınmaz.", "Logo changes are not synced automatically.")}</p>}
-    <CollectionFiltersPanel draft={draft} applied={confirmed.current || applied.current} data={shown} loading={loading} tr={tr} onDraft={setDraft} onApply={apply} onShowDetails={showFilteredDetails} displayCurrency={activeCurrency} onDisplayCurrency={setDisplayCurrency} />
+    <CollectionFiltersPanel id={filterPanelId} hidden={!filtersOpen} draft={draft} applied={confirmed.current || applied.current} data={shown} loading={loading} tr={tr} onDraft={setDraft} onApply={apply} onShowDetails={showFilteredDetails} displayCurrency={activeCurrency} onDisplayCurrency={setDisplayCurrency} />
     {error && <div className={s.error} role="alert"><span>{error}</span><div className={s.actions}>
       {reportFilterError(draft, tr) && <button className={s.button} onClick={() => apply({ ...reportDefaults })} disabled={loading}>{t("Filtreleri sıfırla", "Reset filters")}</button>}
       <button className={s.button} onClick={refresh} disabled={loading}>{t("Yeniden dene", "Retry")}</button></div></div>}
@@ -310,14 +315,11 @@ export default function CollectionReport() {
             <div><dt>{t("Ay sonuna kadar", "Through month end")}</dt><dd>{t("Bugünden bu ayın sonuna kadar vadesi gelecek kalan tutarlar. Bu ay içinde gecikmiş olanlar, gecikmiş alacağa dahildir.", "Remaining amounts due from today through month end. Earlier unpaid dues this month belong to overdue receivables.")}</dd></div>
             <div><dt>{t("Ödenen / kapanan", "Paid / settled")}</dt><dd>{t("İlgili vadeye işlenmiş ödeme ve kapamalardır. Mahsup içerebilir; o ay şirkete giren nakdi göstermez. Kapanma oranı planlanan tutara göre hesaplanır.", "Payments and settlements allocated to the due amount, potentially including offsets. This is not cash received that month. Settlement rates use scheduled amounts as their base.")}</dd></div>
             <div><dt>{t("Dönem ve para birimi", "Period and currency")}</dt><dd>{t("Aylık grafik ve dönem toplamı üstte seçilen döneme aittir. Kartlar ve grafik toplamları birbirine eklenmez; farklı para birimleri de toplanmaz.", "The monthly chart and period total follow the selected report period. Do not add cards to chart totals or combine different currencies.")}</dd></div>
-            <div><dt>{t("Veri kaynağı", "Data source")}</dt><dd>{t("Logo ödeme planı, asıl vade tarihleriyle gösterilir. — işareti eksik veya doğrulanamayan tutardır; sıfır değildir.", "The Logo payment schedule uses original due dates. — means an incomplete or unverified amount, not zero.")}</dd></div>
+            <div><dt>{t("Veri kaynağı", "Data source")}</dt><dd>{t("Borç ve asıl vade Logo’dan gelir. Temsilci CRM’de atanmışsa o kişi, diğer dosyalarda Logo’daki temsilci esas alınır. — işareti eksik veya doğrulanamayan tutarı gösterir.", "Balances and original due dates come from Logo. The CRM assignee takes precedence, with the Logo representative used for other cases. — indicates an incomplete or unverified amount.")}</dd></div>
           </dl>
         </div></details>
       </div>
-      <div className={s.analysisGrid}>
       <CollectionCharts report={shown} currency={activeCurrency} selectedMonth={shown.detail.scope === "month" ? shown.detail.month : undefined} tr={tr} loading={loading} onSelectMonth={selectMonth} />
-      <CollectionRisk report={shown} currency={activeCurrency} tr={tr} loading={loading} onSelectOverdue={() => selectDetail("overdue")} />
-      </div>
       <CollectionBreakdowns report={shown} currency={activeCurrency} tr={tr} />
       {!!activePart?.undated.installmentCount && <div className={s.undatedNotice}><span>{t("Vadesi olmayan kayıtlar aylık plana dahil edilmez.", "Undated records are excluded from the monthly plan.")} <strong>{activePart.undated.caseCount} {t("dosya", "cases")}</strong></span><button className={s.button} disabled={loading} onClick={() => selectDetail("undated")}>{t("Kayıtları incele", "Review cases")}</button></div>}
       <CollectionInsights report={shown} tr={tr} />
@@ -334,8 +336,24 @@ export default function CollectionReport() {
         <summary>{detailLabel}<span>{shown.detail.scope === "month" ? `${monthLabel(shown.detail.month, tr)} · ` : ""}{shown.detail.total} {t("dosya", "cases")} · {currencyTitle}</span></summary>
         <div className={s.disclosureBody}>
         <p className={s.muted}>{shown.detail.scope === "period" ? periodLabel : shown.detail.scope === "month" ? monthLabel(shown.detail.month, tr) : shown.source.asOf} · {t("Yalnız seçili kapsamdaki vadeler. Tüm ödeme dökümü için dosyayı açın.", "Dues within the selected scope. Open a case for its full payment history.")}</p>
-        <div className={s.tableWrap}><table aria-label={detailLabel}><thead><tr><th>{t("Müşteri / daire", "Customer / unit")}</th><th>{t("Proje / temsilci", "Project / representative")}</th><th>{t("Döviz", "Currency")}</th><th>{t("Fatura OK", "Invoice OK")}</th><th>{t("Vade", "Due date")}</th><th>{t("Kalan tutar", "Outstanding")}</th></tr></thead>
-          <tbody>{shown.detail.rows.map((row) => <tr key={row.key}><td>{canOpenCase ? <Link className={s.caseLink} href={trackingHref(row.key)}>{row.customerName}</Link> : row.customerName}<small>{row.unitName}</small></td><td>{paymentProjectGroupLabel(row.projectGroup, tr)}<small>{row.representatives.join(" · ") || t("Temsilci belirtilmemiş", "Unassigned")}</small></td><td>{currencyName(row.currency, tr)}</td><td title={invoiceOkDetails(row.invoiceOk, tr)}>{invoiceOkText(row.invoiceOk, tr)}{invoiceOkText(row.invoiceOk, tr) !== invoiceOkDetails(row.invoiceOk, tr) && <small>{invoiceOkDetails(row.invoiceOk, tr)}</small>}</td><td>{dateLabel(row.earliestDueDate, tr)}{row.lastDueDate !== row.earliestDueDate && <small>{dateLabel(row.lastDueDate, tr)}</small>}</td><td>{money(row.currency === null ? null : periodOutstanding([row.totals]), tr)}</td></tr>)}</tbody>
+        <div className={s.tableWrap}><table aria-label={detailLabel}><thead><tr><th>{t("Müşteri / daire", "Customer / unit")}</th><th>{t("Proje / temsilci", "Project / representative")}</th><th>{t("Döviz", "Currency")}</th><th>{t("Fatura OK", "Invoice OK")}</th><th>{t("Vade", "Due date")}</th><th>{shown.detail.scope === "overdue" ? t("Gecikmiş alacak", "Overdue balance") : t("Kalan tutar", "Outstanding")}</th></tr></thead>
+          <tbody>{shown.detail.rows.map((row) => {
+            const overdueDays = shown.detail.scope === "overdue" && row.earliestDueDate
+              ? (Date.parse(shown.source.asOf) - Date.parse(row.earliestDueDate)) / 86_400_000
+              : 0;
+            return <tr key={row.key}>
+              <td>{canOpenCase ? <Link className={s.caseLink} href={trackingHref(row.key)}>{row.customerName}</Link> : row.customerName}<small>{row.unitName}</small></td>
+              <td>{paymentProjectGroupLabel(row.projectGroup, tr)}<small>{row.representatives.join(" · ") || t("Temsilci belirtilmemiş", "Unassigned")}</small>
+                {row.representativeAssignment === "crm" && <small>{t("CRM ataması", "CRM assignment")}</small>}
+              </td>
+              <td>{currencyName(row.currency, tr)}</td>
+              <td title={invoiceOkDetails(row.invoiceOk, tr)}>{invoiceOkText(row.invoiceOk, tr)}{invoiceOkText(row.invoiceOk, tr) !== invoiceOkDetails(row.invoiceOk, tr) && <small>{invoiceOkDetails(row.invoiceOk, tr)}</small>}</td>
+              <td>{dateLabel(row.earliestDueDate, tr)}{row.lastDueDate !== row.earliestDueDate && <small>{dateLabel(row.lastDueDate, tr)}</small>}
+                {overdueDays > 0 && <small>{t(`En eski gecikme ${overdueDays} gün`, `Oldest overdue by ${overdueDays} days`)}</small>}
+              </td>
+              <td>{money(row.currency === null ? null : periodOutstanding([row.totals]), tr)}</td>
+            </tr>;
+          })}</tbody>
         </table></div>
         {!shown.detail.rows.length && <p className={s.empty}>{t("Bu kapsamda eşleşen dosya yok.", "No matching cases in this scope.")}</p>}
         <div className={s.pagination}>

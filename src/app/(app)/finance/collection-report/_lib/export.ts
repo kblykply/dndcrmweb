@@ -12,7 +12,7 @@ export function collectionCsv(report: CollectionReportData, tr: boolean): string
     [tr ? "Vade planı; ödenen/kapatılan tutarlar nakit tahsilat değildir." : "Due-date plan; paid/settled amounts are not cash receipts."],
     ["Fatura OK", report.selectedInvoiceOk, tr ? "Yetki kodu" : "Authorization", report.selectedAuthorizationState],
     [tr ? "Ödeme türü" : "Payment type", report.selectedPaymentKind, tr ? "Proje" : "Project", report.selectedProjectGroup || (tr ? "Tümü" : "All")],
-    [tr ? "Temsilci" : "Representative", report.selectedRepresentative || report.selectedRepresentativeState || (tr ? "Tümü" : "All")],
+    [tr ? "Temsilci" : "Representative", report.effectiveRepresentative || report.selectedRepresentative || report.selectedRepresentativeState || (tr ? "Tümü" : "All")],
     [],
     tr ? ["Vade ayı", "Döviz", "Planlanan", "Ödenen / kapatılan", "Kalan alacak", "Gecikmiş alacak", "Dosya", "Vade", "Eksik satır"]
       : ["Due month", "Currency", "Scheduled", "Paid / settled", "Outstanding", "Overdue", "Cases", "Dues", "Incomplete rows"],

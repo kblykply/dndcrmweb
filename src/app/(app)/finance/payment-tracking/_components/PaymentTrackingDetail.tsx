@@ -101,7 +101,7 @@ export default function PaymentTrackingDetail({
   useEffect(() => {
     language.current = tr;
   }, [tr]);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<"" | "updated" | "approval">("");
   const [backQuery, setBackQuery] = useState("");
   const [conflict, setConflict] = useState(false);
   const [mode, setMode] = useState<"defer" | "reset">("defer");
@@ -249,7 +249,7 @@ export default function PaymentTrackingDetail({
     mutation.current = controller;
     setSaving(action.type);
     setError("");
-    setSuccess(false);
+    setSuccess("");
     try {
       const next = (await authedFetch(
         `${apiBase}/${encodeURIComponent(caseKey)}/${action.type === "followup-assignment" ? "followup-assignment" : "actions"}`,
@@ -277,7 +277,11 @@ export default function PaymentTrackingDetail({
       }
       if (action.type === "note") setNote("");
       if (action.type === "contact") setContactNote("");
-      setSuccess(true);
+      setSuccess(
+        action.type === "defer" && next.deferral?.request?.status === "PENDING"
+          ? "approval"
+          : "updated",
+      );
       return true;
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -359,6 +363,9 @@ export default function PaymentTrackingDetail({
   const customerActionsBlocked = !customerActionsAllowed(item);
   const assignmentDisabled = !!saving || loading || conflict;
   const disabled = assignmentDisabled || !item.canTrack || customerActionsBlocked;
+  const deferral = data.deferral;
+  const deferralPending = deferral?.request?.status === "PENDING";
+  const requiresApproval = deferral?.mode === "approval";
   const currency = currencyName(item.identity.currency, tr);
   const sourceOverdue = item.overdueAmount != null && item.overdueAmount > 0;
   const installments = data.portfolio.installments
@@ -596,7 +603,9 @@ export default function PaymentTrackingDetail({
       )}
       {success && (
         <div className={s.success} role="status">
-          {t("Takip dosyası güncellendi.", "The payment case was updated.")}
+          {success === "approval"
+            ? t("Erteleme talebi satış müdürüne gönderildi.", "The deferral request was sent to your sales manager.")
+            : t("Takip dosyası güncellendi.", "The payment case was updated.")}
         </div>
       )}
       {!item.canTrack && (
@@ -967,6 +976,36 @@ export default function PaymentTrackingDetail({
                   changeDate();
                 }}
               >
+                {deferral && (
+                  <div className={s.notice}>
+                    <p>
+                      {deferral.amountGBP === null
+                        ? t(
+                            "GBP karşılığı doğrulanamadığı için müdür onayı gerekir.",
+                            "Sales manager approval is required when the GBP amount cannot be verified.",
+                          )
+                        : <>
+                            {t("Gecikmiş borcun GBP karşılığı", "Overdue balance in GBP")} · {money(deferral.amountGBP, tr)} GBP
+                            {deferral.rateDate && <> · {dateLabel(deferral.rateDate, tr)}</>}
+                          </>}
+                    </p>
+                    {requiresApproval && deferral.amountGBP !== null && (
+                      <p>{t(
+                        `£${deferral.limitGBP} üzeri erteleme talepleri satış müdürüne gider.`,
+                        `Deferral requests above £${deferral.limitGBP} go to the sales manager.`,
+                      )}</p>
+                    )}
+                    {deferral.request && (
+                      <p>
+                        {dateLabel(deferral.request.trackingDate, tr)} · {deferral.request.status === "PENDING"
+                          ? t("Müdür onayı bekleniyor", "Awaiting manager approval")
+                          : deferral.request.status === "APPROVED"
+                            ? t("Talep onaylandı", "Request approved")
+                            : t("Talep reddedildi", "Request rejected")}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <label className={s.field}>
                   <span>{t("Tarih işlemi", "Date action")}</span>
                   <select
@@ -1025,7 +1064,7 @@ export default function PaymentTrackingDetail({
                   disabled={
                     disabled ||
                     !reason.trim() ||
-                    (mode === "defer" && !followDate) ||
+                    (mode === "defer" && (!followDate || deferralPending)) ||
                     (mode === "reset" && !tracking?.trackingDate)
                   }
                 >
@@ -1037,7 +1076,9 @@ export default function PaymentTrackingDetail({
                   {saving === mode
                     ? t("Kaydediliyor…", "Saving…")
                     : mode === "defer"
-                      ? t("Takibi ertele", "Defer follow-up")
+                      ? requiresApproval
+                        ? t("Müdür onayına gönder", "Send for manager approval")
+                        : t("Takibi ertele", "Defer follow-up")
                       : t("Ertelemeyi kaldır", "Remove deferral")}
                 </button>
               </form>

@@ -85,7 +85,7 @@ export default function CollectionBreakdowns({ report, tr, currency: controlledC
 }) {
   const t = (a: string, b: string) => tr ? a : b;
   const [chosenCurrency, setChosenCurrency] = useState("");
-  const [metric, setMetric] = useState<BreakdownMetric>("period");
+  const [metric, setMetric] = useState<BreakdownMetric>("overdue");
   const current = controlledCurrency !== undefined ? report.byCurrency.find((part) => currencyToken(part.currency) === controlledCurrency) : report.byCurrency.find((part) => currencyToken(part.currency) === chosenCurrency) || report.byCurrency[0];
   const selectedCurrency = current ? currencyToken(current.currency) : "";
   const currency = currencyName(current?.currency, tr);

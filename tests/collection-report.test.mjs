@@ -92,6 +92,21 @@ test("valid original-due report is accepted and scope substitutions are rejected
   assert.equal(hasReportContract({ ...fixture(), basis: "tracking" }, reportDefaults, now), false);
 });
 
+test("a saved Logo alias can resolve to the CRM representative for totals and details", () => {
+  const data = withAnalytics(fixture());
+  data.selectedRepresentative = "LOGO-REP";
+  data.effectiveRepresentative = "Deniz Kaya";
+  data.representatives = [{ value: "Deniz Kaya", label: "Deniz Kaya", caseCount: 1 }];
+  Object.assign(data.byCurrency[0].representativeBreakdown[0], {
+    key: "single:Deniz Kaya", representative: "Deniz Kaya", representativeState: "single",
+  });
+  Object.assign(data.detail.rows[0], { representatives: ["Deniz Kaya"], representativeAssignment: "crm" });
+  const filters = { ...reportDefaults, representative: "LOGO-REP" };
+  assert(validateReport(data, filters, now));
+  data.detail.rows[0].representatives = ["Other representative"];
+  assert.equal(validateReport(data, filters, now), false);
+});
+
 test("all currencies and unspecified single currency remain distinct and every selected partition is required", () => {
   const unknown = fixture(null);
   assert(hasReportContract(unknown, { ...reportDefaults, currency: "__NULL__" }, now));

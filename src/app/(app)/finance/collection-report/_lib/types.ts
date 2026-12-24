@@ -43,6 +43,7 @@ export interface CollectionCaseMonth {
   currency: string | null;
   projectGroup: PaymentProjectGroup;
   representatives: string[];
+  representativeAssignment?: "crm";
   earliestDueDate: string | null;
   lastDueDate: string | null;
   totals: CollectionTotals;
@@ -58,6 +59,7 @@ export interface CollectionReportData {
   selectedPaymentKind: PaymentKindFilter;
   selectedProjectGroup: PaymentProjectGroup | "";
   selectedRepresentative: string;
+  effectiveRepresentative?: string;
   selectedRepresentativeState: RepresentativeState;
   selectedAuthorizationState: string;
   startMonth: string;

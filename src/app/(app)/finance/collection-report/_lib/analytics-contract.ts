@@ -39,6 +39,7 @@ function partition(total: CollectionTotals, groups: CollectionTotals[], disjoint
 /** Charts require the same period and currency partitions as the headline amounts. */
 export function hasAnalyticsContract(report: CollectionReportData): boolean {
   if (report.analyticsVersion !== 1 || !["", "multiple", "unassigned"].includes(report.selectedRepresentativeState)) return false;
+  const representative = report.effectiveRepresentative ?? report.selectedRepresentative;
   return report.byCurrency.every((part) => {
     if (!performance(part.period, part.currency) || !partition(part.period, part.monthly, false) ||
         ![...part.monthly, ...part.historical].every((row) => performance(row, part.currency))) return false;
@@ -62,9 +63,9 @@ export function hasAnalyticsContract(report: CollectionReportData): boolean {
     return breakdown(reps) && new Set(reps.map((row) => row.key)).size === reps.length && reps.every((row) => {
       if (report.selectedRepresentativeState && row.representativeState !== report.selectedRepresentativeState) return false;
       if (row.representativeState === "single") return typeof row.representative === "string" && !!row.representative.trim() &&
-        row.key === `single:${row.representative}` && (!report.selectedRepresentative || row.representative === report.selectedRepresentative);
+        row.key === `single:${row.representative}` && (!representative || row.representative === representative);
       return ["multiple", "unassigned"].includes(row.representativeState) && row.representative === null && row.key === row.representativeState &&
-        !(report.selectedRepresentative && row.representativeState === "unassigned");
+        !(representative && row.representativeState === "unassigned");
     });
   });
 }
