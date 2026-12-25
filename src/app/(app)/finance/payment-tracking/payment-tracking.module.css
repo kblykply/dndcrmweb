@@ -1602,3 +1602,31 @@
   line-height: 1.6;
 }
 .closureWarning p { margin: 6px 0; }
+
+.unplanned summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 650;
+}
+.unplanned > p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 0 16px;
+}
+.unplanned .table {
+  min-width: 520px;
+}
+.unplanned td summary {
+  color: var(--accent);
+}
+.receiptLine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.receiptLine strong {
+  white-space: nowrap;
+}

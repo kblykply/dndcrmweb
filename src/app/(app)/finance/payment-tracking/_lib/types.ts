@@ -190,7 +190,19 @@ export interface PaymentTrackingSummary {
   unassignedCount: number;
   incompleteRows: number;
 }
+export type FollowupAccount = Pick<PaymentTrackingRow,
+  "key" | "identity" | "customerName" | "unitName" | "representatives" | "followupAssignment"
+>;
+export type UnplannedAccount = FollowupAccount & {
+  receipts: Array<{
+    date: string;
+    currency: string;
+    amount: number;
+    kind: import("../../_reports/receipts").ReceiptKind;
+  }>;
+};
 export interface PaymentTrackingList {
+  unplannedAccounts?: UnplannedAccount[];
   followupAssignees?: PaymentAssignee[];
   canAssignFollowup?: boolean;
   selectedInvoiceOk: string;

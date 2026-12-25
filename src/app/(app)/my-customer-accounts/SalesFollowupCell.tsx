@@ -6,16 +6,16 @@ import { authedFetch } from "@/lib/authedFetch";
 import { reportSessionGuard } from "../finance/_reports/session";
 import { invalidatePaymentListCache } from "../finance/payment-tracking/_lib/list-cache";
 import { problem } from "../finance/payment-tracking/_lib/utils";
-import type { PaymentAssignee, PaymentTrackingDetail, PaymentTrackingRow } from "../finance/payment-tracking/_lib/types";
+import type { PaymentAssignee, FollowupAccount } from "../finance/payment-tracking/_lib/types";
 import SalesFollowupAssignment from "./SalesFollowupAssignment";
 
 export default function SalesFollowupCell({ row, tr, canAssign, assignees, disabled, onAssigned }: {
-  row: PaymentTrackingRow;
+  row: FollowupAccount;
   tr: boolean;
   canAssign: boolean;
   assignees: PaymentAssignee[];
   disabled: boolean;
-  onAssigned: (row: PaymentTrackingRow) => Promise<void>;
+  onAssigned: (row: FollowupAccount) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +46,7 @@ export default function SalesFollowupCell({ row, tr, canAssign, assignees, disab
           method: "PUT",
           signal: controller.signal,
           body: JSON.stringify({ userId, expectedVersion }),
-        }) as PaymentTrackingDetail;
+        }) as { item: FollowupAccount };
         invalidatePaymentListCache();
         if (controller.signal.aborted || !allowed()) return false;
         await onAssigned(next.item);

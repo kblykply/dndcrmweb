@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { Pencil, UserRoundPlus, X } from "lucide-react";
-import type { PaymentTrackingDetail } from "../finance/payment-tracking/_lib/types";
+import type { FollowupAccount, PaymentTrackingDetail } from "../finance/payment-tracking/_lib/types";
 import s from "../finance/payment-tracking/payment-tracking.module.css";
 
 export default function SalesFollowupAssignment({
@@ -12,7 +12,7 @@ export default function SalesFollowupAssignment({
   onSave,
   label,
 }: {
-  data: Pick<PaymentTrackingDetail, "item" | "canAssignFollowup" | "followupAssignees">;
+  data: Pick<PaymentTrackingDetail, "canAssignFollowup" | "followupAssignees"> & { item: FollowupAccount };
   label?: string;
   tr: boolean;
   disabled: boolean;

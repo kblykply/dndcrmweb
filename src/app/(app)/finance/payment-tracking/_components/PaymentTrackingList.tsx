@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import UnplannedAccounts from "./UnplannedAccounts";
 import { getUser } from "@/lib/auth";
 import SalesFollowupCell from "../../../my-customer-accounts/SalesFollowupCell";
 import SalesLedgerSettings from "../../../my-customer-accounts/SalesLedgerSettings";
@@ -929,7 +930,20 @@ export default function PaymentTrackingList({
           }
         />
       )}
-      {data && (
+      {!!data?.unplannedAccounts?.length && (
+        <UnplannedAccounts
+          key={JSON.stringify([filters.q, filters.projectGroup, filters.unit, filters.currency])}
+          accounts={data.unplannedAccounts}
+          expanded={!!(filters.q || filters.projectGroup || filters.unit || filters.customer)}
+          tr={tr}
+          salesMode={salesMode}
+          loading={loading}
+          canAssign={data.canAssignFollowup === true}
+          assignees={data.followupAssignees ?? []}
+          refresh={async () => { await load(applied.current); }}
+        />
+      )}
+      {data && (!!data.rows.length || !data.unplannedAccounts?.length) && (
         <>
           <section className={s.panel}>
             <div className={s.panelHead}>
